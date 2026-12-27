@@ -1,5 +1,5 @@
 import { PressableScale } from "@/src/components/PressableScale";
-import { CharacterId, DEFAULT_CHARACTER } from "@/src/constants/characters";
+import type { CharacterId } from "@/src/constants/characters";
 import { useAuthStore } from "@/src/context/authStore";
 import { AppDesign, useGameStore } from "@/src/context/gameStore";
 import { Theme, useColors } from "@/src/context/themeContext";
@@ -27,12 +27,12 @@ function Chooser() {
 	const theme = useColors();
 	const s = useMemo(() => createStyles(theme), [theme]);
 	const { height } = useWindowDimensions();
-	const { userId, level, stage, player } = useGameProgress();
+	const { userId, level, stage, character } = useGameProgress();
 	const setDesign = useGameStore((st) => st.setDesign);
 	const setCharacter = useGameStore((st) => st.setCharacter);
 	const [step, setStep] = useState<"design" | "character">("design");
 	const [picked, setPicked] = useState<AppDesign>("bloom");
-	const [look, setLook] = useState<CharacterId>(player?.character ?? DEFAULT_CHARACTER);
+	const [look, setLook] = useState<CharacterId>(character.id);
 
 	const next = () => {
 		if (step === "design" && picked === "bloom") return setStep("character");

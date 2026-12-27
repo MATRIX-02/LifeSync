@@ -1,4 +1,5 @@
-import { CharacterId, characterById, CHARACTERS } from "@/src/constants/characters";
+import { CharacterId, characterById, charactersFor } from "@/src/constants/characters";
+import { useAuthStore } from "@/src/context/authStore";
 import { Theme, useColors } from "@/src/context/themeContext";
 import { STAGES, StageId } from "@/src/services/game/xp";
 import React, { useMemo } from "react";
@@ -25,6 +26,8 @@ export function CharacterPicker({
 	const theme = useColors();
 	const s = useMemo(() => createStyles(theme), [theme]);
 	const { width, height } = useWindowDimensions();
+	const email = useAuthStore((st) => st.user?.email);
+	const looks = useMemo(() => charactersFor(email), [email]);
 	const character = characterById(value);
 	const scene = Math.min(280, height * 0.32);
 	const art = scene * 0.94;
@@ -59,7 +62,7 @@ export function CharacterPicker({
 			</Animated.View>
 
 			<View style={s.grid} accessibilityRole="radiogroup">
-				{CHARACTERS.map((c) => (
+				{looks.map((c) => (
 					<PressableScale
 						key={c.id}
 						pressedScale={0.96}

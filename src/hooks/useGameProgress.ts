@@ -1,4 +1,4 @@
-import { characterById } from "@/src/constants/characters";
+import { characterById, defaultCharacterFor } from "@/src/constants/characters";
 import { useAuthStore } from "@/src/context/authStore";
 import { useSittings } from "@/src/context/calmStore";
 import { useFinanceStore } from "@/src/context/financeStoreDB";
@@ -14,6 +14,7 @@ let cache: { deps: unknown[]; value: GameProgress } | null = null;
 /** The user's level, streak, stats and character. */
 export function useGameProgress() {
 	const userId = useAuthStore((s) => s.user?.id) ?? "local";
+	const email = useAuthStore((s) => s.user?.email);
 	const habits = useHabitStore((s) => s.habits);
 	const logs = useHabitStore((s) => s.logs);
 	const workouts = useWorkoutStore((s) => s.workoutSessions);
@@ -29,7 +30,7 @@ export function useGameProgress() {
 		};
 	}
 
-	const character = characterById(player?.character);
+	const character = characterById(player?.character ?? defaultCharacterFor(email));
 	return {
 		...cache.value,
 		userId,
