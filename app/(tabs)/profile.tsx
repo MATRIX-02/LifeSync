@@ -1,7 +1,9 @@
 import { Alert } from "@/src/components/CustomAlert";
 import { MuscleBodyMap } from "@/src/components/muscle-map";
 import { supabase } from "@/src/config/supabase";
+import { BloomProfile } from "@/src/components/bloom/BloomProfile";
 import { useAuthStore } from "@/src/context/authStore";
+import { useIsBloom } from "@/src/context/gameStore";
 import { useHabitStore } from "@/src/context/habitStoreDB";
 import { Theme, useColors, useTheme } from "@/src/context/themeContext";
 import { useWorkoutStore } from "@/src/context/workoutStoreDB";
@@ -49,6 +51,7 @@ export default function ProfileScreen() {
 		signOut,
 		user,
 	} = useAuthStore();
+	const bloom = useIsBloom();
 	const {
 		getActiveHabits,
 		getOverallStats,
@@ -623,7 +626,14 @@ export default function ProfileScreen() {
 			>
 				{activeTab === "profile" ? (
 					<>
-						{/* Profile Avatar Section */}
+						{/* Profile Avatar Section. Bloom shows the character; the photo
+						    is still there to change while editing. */}
+						{bloom && !isEditing ? (
+							<BloomProfile
+								name={authProfile?.full_name || "Set up your profile"}
+								email={authProfile?.email || user?.email}
+							/>
+						) : (
 						<View style={styles.avatarSection}>
 							<TouchableOpacity
 								style={styles.avatarContainer}
@@ -663,6 +673,7 @@ export default function ProfileScreen() {
 								</>
 							)}
 						</View>
+						)}
 
 						{/* Edit Form */}
 						{isEditing ? (

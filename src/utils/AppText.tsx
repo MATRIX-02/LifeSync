@@ -8,13 +8,19 @@
 //   "Profil"): Android measures with the regular face of Samsung's system font
 //   but draws the wider bold one. Pinning Roboto and the simple break strategy
 //   keeps the measured and drawn widths equal. A style's own fontFamily wins.
-import React from "react";
+// - Bloom design: every weight maps to its own font file (custom fonts can't be
+//   emboldened by Android). Nested Text without a weight inherits its parent's.
+import React, { useContext } from "react";
 import type { Text as TextType } from "react-native";
 import { Platform, StyleSheet } from "react-native";
 // Full path on purpose: metro.config.js only redirects react-native's
 // relative import, so this still resolves to the real Text.
 import RNText from "react-native/Libraries/Text/Text";
+// @ts-ignore - no type declarations; true inside another Text.
+import TextAncestorContext from "react-native/Libraries/Text/TextAncestorContext";
+import { bloomFontFor } from "../constants/bloomFonts";
 import { textScaleFor, useDisplayPrefsStore } from "../context/displayPrefsStore";
+import { useIsBloom } from "../context/gameStore";
 
 const NativeText = RNText as unknown as typeof TextType;
 
@@ -22,9 +28,20 @@ const ANDROID_BASE = Platform.OS === "android" ? { fontFamily: "sans-serif" } : 
 
 const Text = (props: React.ComponentProps<typeof TextType>) => {
 	const scale = useDisplayPrefsStore((s) => textScaleFor(s.textSize));
+	const bloom = useIsBloom() && Platform.OS !== "web";
+	const nested = useContext(TextAncestorContext as React.Context<boolean>);
 	let style = props.style;
+	let base: { fontFamily?: string } | null = ANDROID_BASE;
+	const flat = bloom || scale !== 1 ? StyleSheet.flatten(style) : undefined;
+	if (bloom) {
+		base = null;
+		if (!flat?.fontFamily && !(nested && !flat?.fontWeight)) {
+			base = { fontFamily: bloomFontFor(flat?.fontWeight, flat?.fontSize) };
+		}
+		// The weight is in the file; asking for it again would smear the glyphs.
+		if (flat?.fontWeight) style = [style, { fontWeight: "normal" }];
+	}
 	if (scale !== 1) {
-		const flat = StyleSheet.flatten(style);
 		if (flat?.fontSize || flat?.lineHeight) {
 			style = [
 				style,
@@ -36,9 +53,9 @@ const Text = (props: React.ComponentProps<typeof TextType>) => {
 		}
 	}
 	return Platform.OS === "android" ? (
-		<NativeText textBreakStrategy="simple" {...props} style={[ANDROID_BASE, style]} />
+		<NativeText textBreakStrategy="simple" {...props} style={[base, style]} />
 	) : (
-		<NativeText {...props} style={style} />
+		<NativeText {...props} style={[base, style]} />
 	);
 };
 Text.displayName = "Text";

@@ -92,6 +92,17 @@ Android channels (`habit-reminders`, `hydration-reminders`, `pomodoro-timer`, `f
 - **Formatting**: tabs, not spaces. There is no prettier config or dependency — running prettier with defaults will reformat entire files and bury your diff. If you must format, restrict it to `--use-tabs` on the exact files you touched.
 - **Feature gating**: `useSubscriptionCheck()` (`src/components/PremiumFeatureGate.tsx`) supplies `canAddHabit(count)`, `canAddAccount`, etc. against plan limits from the DB, where `-1` means unlimited. `moduleContext.ts` separately lets users disable whole modules (`habits | workout | finance`).
 
+## Two designs: Bloom and Classic
+
+`gameStore.design` (per device; `null` until the one-time `DesignChooser` is answered) picks the design; `useIsBloom()` reads it. **Classic must keep looking exactly as it did**: put Bloom UI behind `useIsBloom()`, never edit the Classic branch to suit it.
+
+- **XP is derived, never stored.** `src/services/game/xp.ts` is pure and recomputes level, streak and stats from habit logs, workouts and transactions, so history counts and undo takes XP back. The one stored part is `bankedXp` (XP of deleted habits), added by `deleteHabit`. Changing a rule there changes everyone's level.
+- It needs **complete** history: `habit_logs` and `finance_transactions` load through `fetchAllRows` because Supabase returns at most 1,000 rows per request.
+- `useGameProgress()` is the only way screens should read XP (one shared cached result).
+- **Fonts:** `AppText` maps every `fontWeight` to a BloomSans file in Bloom, so screens keep using plain `fontWeight`. Bold text of 20+ gets the wide heading cut. BloomSans is a renamed cut of Mona Sans (the OFL reserves the name "Mona").
+- **Characters:** `assets/characters/<look>-<stage>.webp` (832:1024, transparent, edges faded), catalogued in `src/constants/characters.ts`. All art is original; never add art from another app.
+- **Visual language:** one petal per habit in that habit's colour (`LotusBloom`), leaf-shaped day cells, and the leaf shape only for progress. Everything else uses the theme and normal rounded corners, and must work in every theme.
+
 ## Removed: Study Hub
 
 The Study module was removed; its code is preserved on the `archive/study-hub` branch. Its Supabase tables (`study_*`, `flashcard*`, `revision_schedule`, `mock_tests`, `daily_plans`) still exist and still hold users' rows; "delete all cloud data" clears them. On launch the app cancels leftover study notifications and deletes the `study-reminders` channel.

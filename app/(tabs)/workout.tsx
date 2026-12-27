@@ -16,7 +16,9 @@ import {
 	WorkoutStatistics,
 } from "@/src/components/workout";
 import WorkoutAIInsights from "@/src/components/workout/WorkoutAIInsights";
+import { MyCharacterAvatar } from "@/src/components/bloom/CharacterArt";
 import { useAuthStore } from "@/src/context/authStore";
+import { useIsBloom } from "@/src/context/gameStore";
 import { useModuleStore } from "@/src/context/moduleContext";
 import { Theme, useColors, useTheme } from "@/src/context/themeContext";
 import { useWorkoutStore } from "@/src/context/workoutStoreDB";
@@ -66,6 +68,7 @@ export default function WorkoutTrackerScreen() {
 	const { fitnessProfile, currentSession, workoutPlans, workoutSessions } =
 		useWorkoutStore();
 	const { profile: authProfile, user } = useAuthStore();
+	const bloom = useIsBloom();
 	const { isModuleEnabled, getFirstEnabledModule, _hasHydrated } =
 		useModuleStore();
 
@@ -261,7 +264,9 @@ export default function WorkoutTrackerScreen() {
 							})
 						}
 					>
-						{authProfile?.avatar_url ? (
+						{bloom ? (
+							<MyCharacterAvatar />
+						) : authProfile?.avatar_url ? (
 							<Image
 								source={{ uri: authProfile.avatar_url }}
 								style={styles.headerAvatar}

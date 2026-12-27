@@ -20,6 +20,7 @@ import { useSoundPrefsStore } from "@/src/context/soundPrefsStore";
 import { ModuleType, useModuleStore } from "@/src/context/moduleContext";
 import { AppIconPicker } from "@/src/components/settings/AppIconPicker";
 import { AccentColorPicker, TextSizePicker } from "@/src/components/settings/AppearanceOptions";
+import { DesignSetting } from "@/src/components/settings/DesignSetting";
 import { ThemePicker } from "@/src/components/settings/ThemePicker";
 import { Theme, useColors, useTheme } from "@/src/context/themeContext";
 import { useWorkoutStore } from "@/src/context/workoutStoreDB";
@@ -852,6 +853,13 @@ export default function SettingsScreen() {
 				style={styles.scrollView}
 				showsVerticalScrollIndicator={false}
 			>
+				{/* Bloom or Classic */}
+				<SettingsSection title="APP DESIGN" styles={styles}>
+					<View style={styles.settingCard}>
+						<DesignSetting />
+					</View>
+				</SettingsSection>
+
 				{/* Appearance Section */}
 				<SettingsSection title="APPEARANCE" styles={styles}>
 					<View style={styles.settingCard}>

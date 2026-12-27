@@ -25,11 +25,15 @@ import "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import AnnouncementModal from "@/src/components/AnnouncementModal";
+import { DesignChooser } from "@/src/components/bloom/DesignChooser";
+import { LevelUpOverlay } from "@/src/components/bloom/LevelUpOverlay";
 import { AlertProvider } from "@/src/components/CustomAlert";
 import { SafeAreaFrame } from "@/src/components/SafeAreaFrame";
 import { SyncStatusBanner } from "@/src/components/SyncStatusBanner";
 import { isSupabaseConfigured } from "@/src/config/supabase";
+import { BLOOM_FONT_FILES } from "@/src/constants/bloomFonts";
 import { useAuthStore } from "@/src/context/authStore";
+import { useGameStore } from "@/src/context/gameStore";
 import { useHabitStore } from "@/src/context/habitStoreDB";
 import { useModuleStore } from "@/src/context/moduleContext";
 import { ThemeProvider, useTheme } from "@/src/context/themeContext";
@@ -58,10 +62,14 @@ export const unstable_settings = {
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-	const [loaded, error] = useFonts({
+	const [fontsLoaded, error] = useFonts({
 		SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
 		...FontAwesome.font,
+		...BLOOM_FONT_FILES,
 	});
+	// Wait for the saved design too, or Bloom users see a flash of Classic.
+	const designLoaded = useGameStore((s) => s.hydrated);
+	const loaded = fontsLoaded && designLoaded;
 
 	// Expo Router uses Error Boundaries to catch errors in the navigation tree.
 	useEffect(() => {
@@ -172,6 +180,8 @@ export default function RootLayout() {
 						<RootLayoutNav />
 						<UpdateProgressSheet />
 						<AnnouncementModal />
+						<LevelUpOverlay />
+						<DesignChooser />
 					</SafeAreaFrame>
 				</AlertProvider>
 			</ThemeProvider>

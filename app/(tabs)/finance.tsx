@@ -35,7 +35,9 @@ import FinanceAnalytics from "@/src/components/finance/FinanceAnalytics";
 import FinanceDashboard from "@/src/components/finance/FinanceDashboard";
 import SplitWise from "@/src/components/finance/splitwise/SplitWise";
 import TransactionList from "@/src/components/finance/TransactionList";
+import { MyCharacterAvatar } from "@/src/components/bloom/CharacterArt";
 import { useAuthStore } from "@/src/context/authStore";
+import { useIsBloom } from "@/src/context/gameStore";
 
 const { width, height } = Dimensions.get("window");
 
@@ -52,6 +54,7 @@ export default function FinanceScreen() {
 	const { isDark, toggleTheme } = useTheme();
 	const theme = useColors();
 	const { profile: authProfile, user } = useAuthStore();
+	const bloom = useIsBloom();
 	const {
 		currency,
 		accounts,
@@ -263,7 +266,9 @@ export default function FinanceScreen() {
 							})
 						}
 					>
-						{authProfile?.avatar_url ? (
+						{bloom ? (
+							<MyCharacterAvatar />
+						) : authProfile?.avatar_url ? (
 							<Image
 								source={{ uri: authProfile.avatar_url }}
 								style={styles.headerAvatar}

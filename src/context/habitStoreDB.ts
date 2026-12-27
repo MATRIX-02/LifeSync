@@ -1,6 +1,8 @@
 // Database-first Habit Store - All operations go through Supabase
 import { create } from "zustand";
 import { supabase } from "../config/supabase";
+import { fetchAllRows } from "../services/fetchAllRows";
+import { xpFromHabit } from "../services/game/xp";
 import { NotificationService } from "../services/notificationService";
 import {
 	AppSettings,
@@ -17,6 +19,7 @@ import {
 	toLegacyFrequency,
 } from "../utils/frequency";
 import { generateUUID } from "../utils/uuid";
+import { useGameStore } from "./gameStore";
 
 /**
  * Day index for habit logs: "habitId|YYYY-M-D" -> the logs on that day.
@@ -341,11 +344,15 @@ export const useHabitStore = create<HabitStoreDB>()((set, get) => ({
 				if (habitsError) throw habitsError;
 
 				// Fetch logs
-				const { data: logsData, error: logsError } = await supabase
-					.from("habit_logs")
-					.select("*")
-					.eq("user_id", userId)
-					.order("timestamp", { ascending: false });
+				const { data: logsData, error: logsError } = await fetchAllRows((from, to) =>
+					supabase
+						.from("habit_logs")
+						.select("*")
+						.eq("user_id", userId)
+						.order("timestamp", { ascending: false })
+						.order("id")
+						.range(from, to),
+				);
 
 				if (logsError) throw logsError;
 
@@ -474,6 +481,13 @@ export const useHabitStore = create<HabitStoreDB>()((set, get) => ({
 				.eq("user_id", userId);
 
 			if (error) throw error;
+
+			// XP is worked out from the logs that were just deleted; keep what
+			// this habit earned so the user's level doesn't drop.
+			const deleted = get().getHabit(id);
+			if (deleted) {
+				useGameStore.getState().bankXp(userId, xpFromHabit(deleted, get().logs));
+			}
 
 			// Update local state
 			set((state) => ({

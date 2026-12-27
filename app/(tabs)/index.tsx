@@ -30,6 +30,9 @@ import Reanimated, {
 	withTiming,
 } from "react-native-reanimated";
 
+import { BloomHabitRow } from "@/src/components/bloom/BloomHabitRow";
+import { BloomHero } from "@/src/components/bloom/BloomHero";
+import { MyCharacterAvatar } from "@/src/components/bloom/CharacterArt";
 import { PressableScale } from "@/src/components/PressableScale";
 
 import { HabitFormModal } from "@/src/components/habits/HabitFormModal";
@@ -39,10 +42,12 @@ import { SharedDrawer } from "@/src/components/SharedDrawer";
 import { DrawerScrim } from "@/src/components/DrawerScrim";
 import { springDrawer } from "@/src/utils/motion";
 import { useAuthStore } from "@/src/context/authStore";
+import { useIsBloom } from "@/src/context/gameStore";
 import { useHabitStore } from "@/src/context/habitStoreDB";
 import { useModuleStore } from "@/src/context/moduleContext";
 import { Theme, useColors, useTheme } from "@/src/context/themeContext";
 import { useWorkoutStore } from "@/src/context/workoutStoreDB";
+import { useGameProgress } from "@/src/hooks/useGameProgress";
 import { useModuleRefresh } from "@/src/hooks/useModuleRefresh";
 import { NotificationService } from "@/src/services/notificationService";
 import { Habit, HabitLog } from "@/src/types";
@@ -164,6 +169,8 @@ export default function DashboardScreen() {
 		isLoading,
 	} = useHabitStore();
 	const { profile: authProfile, user } = useAuthStore();
+	const bloom = useIsBloom();
+	const game = useGameProgress();
 	const [drawerOpen, setDrawerOpen] = useState(false);
 	const [modalVisible, setModalVisible] = useState(false);
 	const [selectedDate, setSelectedDate] = useState(new Date());
@@ -289,6 +296,15 @@ export default function DashboardScreen() {
 
 	const displayedHabits = sortedHabits;
 	const today = new Date();
+
+	// Bloom: one petal per habit due today, open as far as it's done.
+	const petals = displayedHabits.flatMap((habit) => {
+		const { done, target } = game.perHabit.get(habit.id) ?? { done: 0, target: 0 };
+		if (target === 0 && done === 0) return [];
+		return [{ key: habit.id, color: habit.color, progress: Math.min(1, done / Math.max(1, target)) }];
+	});
+	const openProfile = () => router.push({ pathname: "/(tabs)/profile", params: { from: "habits" } });
+
 	const userName =
 		authProfile?.full_name || user?.email?.split("@")[0] || "User";
 
@@ -523,14 +539,11 @@ export default function DashboardScreen() {
 							</View>
 							<TouchableOpacity
 								hitSlop={HEADER_HIT_SLOP}
-								onPress={() =>
-									router.push({
-										pathname: "/(tabs)/profile",
-										params: { from: "habits" },
-									})
-								}
+								onPress={openProfile}
 							>
-								{authProfile?.avatar_url ? (
+								{bloom ? (
+									<MyCharacterAvatar />
+								) : authProfile?.avatar_url ? (
 									<Image
 										source={{ uri: authProfile.avatar_url }}
 										style={styles.headerAvatar}
@@ -553,6 +566,12 @@ export default function DashboardScreen() {
 							</TouchableOpacity>
 						</View>
 					</View>
+
+					{bloom && displayedHabits.length > 0 && (
+						<View style={{ paddingHorizontal: 16 }}>
+							<BloomHero petals={petals} onPress={openProfile} />
+						</View>
+					)}
 
 					{/* Day Headers Row - only shown in week view */}
 					{viewMode === "week" && (
@@ -654,7 +673,25 @@ export default function DashboardScreen() {
 							nestedScrollEnabled={true}
 							showsVerticalScrollIndicator={false}
 						>
-							{displayedHabits.map((habit: Habit) => (
+							{bloom && displayedHabits.map((habit: Habit) => (
+								<BloomHabitRow
+									key={habit.id}
+									habit={habit}
+									days={getLast5Days()}
+									today={game.perHabit.get(habit.id)}
+									getProgressForDate={getProgressForDate}
+									onToggleDate={(date) => toggleHabitForDate(habit.id, date)}
+									onPress={() =>
+										router.push({
+											pathname: "/(tabs)/statistics",
+											params: { habitId: habit.id },
+										} as any)
+									}
+									onLongPress={() => handleHabitLongPress(habit)}
+									theme={theme}
+								/>
+							))}
+							{!bloom && displayedHabits.map((habit: Habit) => (
 								<HabitRowItem
 									key={habit.id}
 									habit={habit}

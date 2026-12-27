@@ -3,6 +3,7 @@
  */
 import { create } from "zustand";
 import { supabase as supabaseClient } from "../../config/supabase";
+import { fetchAllRows } from "../../services/fetchAllRows";
 import {
 	generateId,
 	objectToCamelCase,
@@ -304,11 +305,15 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
 						syncStatusRes,
 					] = await Promise.all([
 						supabase.from("finance_accounts").select("*").eq("user_id", userId),
-						supabase
-							.from("finance_transactions")
-							.select("*")
-							.eq("user_id", userId)
-							.order("date", { ascending: false }),
+						fetchAllRows((from, to) =>
+							supabase
+								.from("finance_transactions")
+								.select("*")
+								.eq("user_id", userId)
+								.order("date", { ascending: false })
+								.order("id")
+								.range(from, to),
+						),
 						supabase
 							.from("recurring_transactions")
 							.select("*")
