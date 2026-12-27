@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import {
 	Animated,
+	BackHandler,
 	Dimensions,
 	useWindowDimensions,
 	Image,
@@ -35,7 +36,12 @@ import { BloomHero } from "@/src/components/bloom/BloomHero";
 import { MyCharacterAvatar } from "@/src/components/bloom/CharacterArt";
 import { PressableScale } from "@/src/components/PressableScale";
 
-import { HabitFormModal } from "@/src/components/habits/HabitFormModal";
+import { HabitFormModal, HabitFormValues } from "@/src/components/habits/HabitFormModal";
+import { BloomHabits } from "@/src/components/bloom/habits/BloomHabits";
+import { HabitLibrary, Pick as PresetPick } from "@/src/components/bloom/habits/HabitLibrary";
+import { ManageHabits } from "@/src/components/bloom/habits/ManageHabits";
+import { useBloomUi, useGoHome } from "@/src/context/bloomUiStore";
+import { presetFrequency } from "@/src/data/habitPresets";
 import { LoadingState } from "@/src/components/LoadingState";
 import { useSubscriptionCheck } from "@/src/components/PremiumFeatureGate";
 import { SharedDrawer } from "@/src/components/SharedDrawer";
@@ -53,9 +59,25 @@ import { NotificationService } from "@/src/services/notificationService";
 import { Habit, HabitLog } from "@/src/types";
 import { generateUUID } from "@/src/utils/uuid";
 import { useRouter } from "expo-router";
+import { useModuleRedirect } from "@/src/hooks/useModuleRedirect";
 import { createStyles } from "@/src/styles/habitsScreen.styles";
 
 const { width } = Dimensions.get("window");
+
+/** A library habit in the shape the form saves. */
+const presetValues = ({ preset, group }: PresetPick): HabitFormValues => ({
+	name: preset.name,
+	description: preset.why,
+	question: preset.question,
+	color: group.color,
+	icon: preset.icon,
+	type: "yesno",
+	frequency: presetFrequency(preset),
+	notificationTime: preset.times?.[0] ?? preset.time,
+	reminderTime: preset.time,
+	notificationEnabled: true,
+	alarmEnabled: false,
+});
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -141,14 +163,12 @@ export default function DashboardScreen() {
 	const router = useRouter();
 	const { isDark, toggleTheme } = useTheme();
 	const theme = useColors();
-	const { isModuleEnabled, getFirstEnabledModule, _hasHydrated } =
-		useModuleStore();
+	const { isModuleEnabled, _hasHydrated } = useModuleStore();
 	const { limits, canAddHabit, showUpgradeAlert, isUnlimited } =
 		useSubscriptionCheck();
 
 	// Check if module is disabled
 	const isHabitsEnabled = isModuleEnabled("habits");
-	const firstEnabledModule = getFirstEnabledModule();
 
 	const {
 		habits,
@@ -184,6 +204,25 @@ export default function DashboardScreen() {
 	const [viewMode, setViewMode] = useState<"week" | "grid">("week"); // Habit view mode
 	const [gridZoom, setGridZoom] = useState(1); // Grid view zoom level (0.5 to 2)
 	const [showArchived, setShowArchived] = useState(false);
+	// Bloom: the library, a preset opened in the form, and the "All habits" page.
+	const [libraryOpen, setLibraryOpen] = useState(false);
+	const [preset, setPreset] = useState<HabitFormValues | null>(null);
+	const [managing, setManaging] = useState(false);
+	useGoHome("/", () => setManaging(false));
+	const intent = useBloomUi((s) => s.intent);
+	useEffect(() => {
+		if (!bloom || intent !== "habit") return;
+		setLibraryOpen(true);
+		useBloomUi.getState().setIntent(null);
+	}, [bloom, intent]);
+	useEffect(() => {
+		if (!managing) return;
+		const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+			setManaging(false);
+			return true;
+		});
+		return () => sub.remove();
+	}, [managing]);
 
 	// Load view mode preference on mount
 	useEffect(() => {
@@ -357,17 +396,8 @@ export default function DashboardScreen() {
 		springDrawer(drawerAnim, drawerOpen, width * 0.8);
 	}, [drawerOpen]);
 
-	// Redirect if module is disabled - MUST be a hook, cannot be conditional
-	useEffect(() => {
-		// Only redirect after store has hydrated to avoid false redirects
-		if (_hasHydrated && !isHabitsEnabled) {
-			if (firstEnabledModule === "workout") {
-				router.replace("/(tabs)/workout");
-			} else if (firstEnabledModule === "finance") {
-				router.replace("/(tabs)/finance");
-			}
-		}
-	}, [isHabitsEnabled, firstEnabledModule, router, _hasHydrated]);
+	// A hook, so it has to run before the early returns below.
+	useModuleRedirect("habits");
 
 	// Show nothing while store is hydrating to prevent flash
 	if (!_hasHydrated) {
@@ -455,11 +485,147 @@ export default function DashboardScreen() {
 		return Math.round((completed / activeHabits.length) * 100);
 	};
 
+	/** Saves a new habit from the form or the library. False when the plan is full. */
+	const createHabit = async (values: HabitFormValues): Promise<boolean> => {
+			// Check habit limit based on subscription plan (dynamic from DB)
+			if (!canAddHabit(getActiveHabits().length)) {
+				const limitText = isUnlimited(limits.maxHabits)
+					? "unlimited"
+					: limits.maxHabits.toString();
+				showUpgradeAlert(
+					"Habit Limit Reached",
+					`Your plan allows up to ${limitText} habits. Upgrade your plan for more habits.`,
+				);
+				return false;
+			}
+
+			const habit: Habit = {
+				...values,
+				id: generateUUID(),
+				question: values.question || `Did you complete ${values.name}?`,
+				ringtoneEnabled: true,
+				isArchived: false,
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			};
+			await addHabit(habit);
+			// Schedule reminders if enabled
+			if (habit.notificationEnabled && habit.notificationTime) {
+				try {
+					const ids =
+						await NotificationService.scheduleHabitReminders(habit);
+					console.log(
+						`✅ ${ids.length} reminder(s) scheduled for ${habit.name}`,
+					);
+				} catch (error) {
+					console.error("Failed to schedule notification:", error);
+				}
+			}
+		return true;
+	};
+
 	const styles = createStyles(theme);
 
 	// First load only: a refresh keeps the existing content on screen.
 	if (isLoading && habits.length === 0) {
 		return <LoadingState label="Loading your habits…" />;
+	}
+
+	const openHabit = (habit: Habit) =>
+		router.push({ pathname: "/(tabs)/statistics", params: { habitId: habit.id } } as any);
+
+	if (bloom) {
+		const form = (
+			<>
+				<HabitFormModal
+					visible={modalVisible}
+					preset={preset}
+					onClose={() => {
+						setModalVisible(false);
+						setPreset(null);
+					}}
+					onSubmit={async (values) => {
+						await createHabit(values);
+					}}
+				/>
+				<HabitLibrary
+					visible={libraryOpen}
+					taken={new Set(activeHabits.map((h) => h.name.trim().toLowerCase()))}
+					onClose={() => setLibraryOpen(false)}
+					onAdd={async (picks) => {
+						let added = 0;
+						for (const pick of picks) {
+							if (!(await createHabit(presetValues(pick)))) {
+								setLibraryOpen(false);
+								break;
+							}
+							added++;
+						}
+						return added;
+					}}
+					onEdit={(pick) => {
+						setLibraryOpen(false);
+						setPreset(presetValues(pick));
+						setModalVisible(true);
+					}}
+					onBlank={() => {
+						setLibraryOpen(false);
+						setPreset(null);
+						setModalVisible(true);
+					}}
+				/>
+			</>
+		);
+		return managing ? (
+			<>
+				<ManageHabits
+					habits={displayedHabits}
+					archived={archivedHabits}
+					sortBy={sortBy}
+					onSort={setSortBy}
+					today={game.perHabit}
+					progress={getProgressForDate}
+					onToggle={toggleHabitForDate}
+					onOpen={openHabit}
+					onHold={handleHabitLongPress}
+					onRestore={handleRestoreHabit}
+					onDelete={handleDeleteArchivedHabit}
+					onInsights={() => router.push("/(tabs)/habit-insights")}
+					onBack={() => setManaging(false)}
+					month={(habit) => (
+						<HabitGridItem
+							habit={habit}
+							isHabitCompletedOnDate={isHabitCompletedOnDate}
+							getProgressForDate={getProgressForDate}
+							logsLength={logs.length}
+							onToggleDate={(date) => toggleHabitForDate(habit.id, date)}
+							onHabitPress={() => openHabit(habit)}
+							onLongPress={() => handleHabitLongPress(habit)}
+							theme={theme}
+							isDark={isDark}
+							zoomLevel={gridZoom}
+						/>
+					)}
+				/>
+				{form}
+			</>
+		) : (
+			<>
+				<BloomHabits
+					firstName={userName.split(" ")[0]}
+					habits={displayedHabits}
+					progress={getProgressForDate}
+					onToggle={toggleHabitForDate}
+					onOpen={openHabit}
+					onHold={handleHabitLongPress}
+					onAdd={() => setLibraryOpen(true)}
+					onManage={() => setManaging(true)}
+					refreshing={refreshing}
+					onRefresh={onRefresh}
+				/>
+				{form}
+			</>
+		);
 	}
 
 	return (
@@ -900,40 +1066,7 @@ export default function DashboardScreen() {
 				visible={modalVisible}
 				onClose={() => setModalVisible(false)}
 				onSubmit={async (values) => {
-					// Check habit limit based on subscription plan (dynamic from DB)
-					if (!canAddHabit(activeHabits.length)) {
-						const limitText = isUnlimited(limits.maxHabits)
-							? "unlimited"
-							: limits.maxHabits.toString();
-						showUpgradeAlert(
-							"Habit Limit Reached",
-							`Your plan allows up to ${limitText} habits. Upgrade your plan for more habits.`,
-						);
-						return;
-					}
-
-					const habit: Habit = {
-						...values,
-						id: generateUUID(),
-						question: values.question || `Did you complete ${values.name}?`,
-						ringtoneEnabled: true,
-						isArchived: false,
-						createdAt: new Date(),
-						updatedAt: new Date(),
-					};
-					await addHabit(habit);
-					// Schedule reminders if enabled
-					if (habit.notificationEnabled && habit.notificationTime) {
-						try {
-							const ids =
-								await NotificationService.scheduleHabitReminders(habit);
-							console.log(
-								`✅ ${ids.length} reminder(s) scheduled for ${habit.name}`,
-							);
-						} catch (error) {
-							console.error("Failed to schedule notification:", error);
-						}
-					}
+					await createHabit(values);
 				}}
 			/>
 

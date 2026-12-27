@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { usePathname, useRootNavigationState, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Linking } from "react-native";
 import { useModuleStore } from "../context/moduleContext";
 
 const NAVIGATION_STATE_KEY = "lifesync_last_route";
@@ -18,6 +19,16 @@ const PERSISTABLE_ROUTES = [
 
 // Routes to ignore (modals, auth screens, etc.)
 const IGNORED_ROUTES = ["/auth", "/admin", "/subscription"];
+
+/** The screens a home screen widget opens. Other links are left to the router. */
+const LINKED_ROUTE = /^lifesync:\/\/\/?(workout|finance|profile|calm|two|statistics)(\?[^#]*)?$/;
+
+/** Where the link that started the app wants to go, if a widget started it. */
+async function linkedRoute(): Promise<string | null> {
+	const url = await Linking.getInitialURL().catch(() => null);
+	const found = url?.match(LINKED_ROUTE);
+	return found ? `/(tabs)/${found[1]}${found[2] ?? ""}` : null;
+}
 
 /**
  * Hook to open the first enabled module at startup and persist current routes.
@@ -49,9 +60,16 @@ export function useNavigationPersistence(
 			return;
 		}
 		hasRestored.current = true;
-		const route = startupRouteOverride ?? getDefaultModuleRoute();
-		const timeout = setTimeout(() => router.replace(route as any), 100);
-		return () => clearTimeout(timeout);
+		let timeout: ReturnType<typeof setTimeout> | undefined;
+		let left = false;
+		void (async () => {
+			const route = startupRouteOverride ?? (await linkedRoute()) ?? getDefaultModuleRoute();
+			if (!left) timeout = setTimeout(() => router.replace(route as any), 100);
+		})();
+		return () => {
+			left = true;
+			clearTimeout(timeout);
+		};
 	}, [
 		getDefaultModuleRoute,
 		modulesHydrated,
@@ -118,6 +136,8 @@ export async function clearPersistedRoute(): Promise<void> {
 export function useTabPersistence<T extends string>(
 	moduleKey: string,
 	defaultTab: T,
+	/** False opens on the default tab every time (Bloom). */
+	restore = true,
 ): [T, (tab: T) => void, boolean] {
 	const [activeTab, setActiveTab] = useState<T>(defaultTab);
 	const [isLoaded, setIsLoaded] = useState(false);
@@ -127,7 +147,7 @@ export function useTabPersistence<T extends string>(
 		const loadTab = async () => {
 			try {
 				const tabStates = await AsyncStorage.getItem(TAB_STATE_KEY);
-				if (tabStates) {
+				if (tabStates && restore) {
 					const parsed = JSON.parse(tabStates);
 					if (parsed[moduleKey]) {
 						setActiveTab(parsed[moduleKey] as T);
@@ -139,6 +159,8 @@ export function useTabPersistence<T extends string>(
 			setIsLoaded(true);
 		};
 		loadTab();
+		// Only the first load: switching design must not move the user.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [moduleKey]);
 
 	// Save tab when it changes

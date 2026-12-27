@@ -1,0 +1,86 @@
+// Written by scripts/exercise3d/stills.mjs from the 3D body (MIT, see scripts/exercise3d/LICENSE.txt).
+export const STILL_RATIO = 0.5;
+/** Muscles behind the letters in `hits`: "a" is the first. Rows of 30 cells. */
+export const HIT_KEYS = ["chest","shoulders","traps","biceps","triceps","forearms","abs","obliques","quadriceps","legs","hamstrings","glutes","calves","shins","lats","back","lower_back"] as const;
+export const HIT_COLUMNS = 30;
+
+export const STILLS = {
+	"female-back": {
+		base: require("@/assets/body/female-back.webp"),
+		masks: {
+			shoulders: require("@/assets/body/female-back-shoulders.webp"),
+			traps: require("@/assets/body/female-back-traps.webp"),
+			triceps: require("@/assets/body/female-back-triceps.webp"),
+			forearms: require("@/assets/body/female-back-forearms.webp"),
+			obliques: require("@/assets/body/female-back-obliques.webp"),
+			quadriceps: require("@/assets/body/female-back-quadriceps.webp"),
+			legs: require("@/assets/body/female-back-legs.webp"),
+			hamstrings: require("@/assets/body/female-back-hamstrings.webp"),
+			glutes: require("@/assets/body/female-back-glutes.webp"),
+			calves: require("@/assets/body/female-back-calves.webp"),
+			shins: require("@/assets/body/female-back-shins.webp"),
+			lats: require("@/assets/body/female-back-lats.webp"),
+			back: require("@/assets/body/female-back-back.webp"),
+			lower_back: require("@/assets/body/female-back-lower_back.webp"),
+		},
+		hits: "...................................................................................................................................................................................................................................................................................................................................................................................bbccccccc...................bbccccccccccb.................bbcccccccccccb................bbbpppppppppbb................ebbpppppppppbb................eeeoppppppoeee................eeeoppppppoeee...............eeeeoppppppeeee...............eeeeooppppodeee...............eeehoopppoo.eee...............feehhqqqqqh.eee..............ffffhhqqqqqh.fff..............ffffhhqqqqqq.fff..............ffffhhqqqqqqhfff..............fffhhqqqqqqqhfff..............fffllllllqllllff................llllllllllll..................llllllllllll..................lllllllllllll.................lllllllllllll.................lllllllllllll................iikklklkkkkkkk................ikkkkkkjkkkkkk.................kkkkkk.kkkkkk.................kkkkkk.kkkkkk.................ikkkkk.kkkkk..................iikkkk.kkkkk...................kkkkk.kkkkk...................kkkkk.kkkkk...................kkkkk..kkkk...................mmmm...mmmm...................mmmm...mmmmm.................mmmmmm..mmmmm.................mmmmmm..mmmmmm................mmmmmm..mmmmmm................mmmmmm..mmmmm..................mmmmm...mmmm..................mmmm....mmmm..................mmmm....mmmm..................nmmm.....mmm..................nn.............................n......................................................................................................................................................................................................",
+	},
+	"female-front": {
+		base: require("@/assets/body/female-front.webp"),
+		masks: {
+			chest: require("@/assets/body/female-front-chest.webp"),
+			shoulders: require("@/assets/body/female-front-shoulders.webp"),
+			biceps: require("@/assets/body/female-front-biceps.webp"),
+			triceps: require("@/assets/body/female-front-triceps.webp"),
+			forearms: require("@/assets/body/female-front-forearms.webp"),
+			abs: require("@/assets/body/female-front-abs.webp"),
+			obliques: require("@/assets/body/female-front-obliques.webp"),
+			quadriceps: require("@/assets/body/female-front-quadriceps.webp"),
+			legs: require("@/assets/body/female-front-legs.webp"),
+			hamstrings: require("@/assets/body/female-front-hamstrings.webp"),
+			calves: require("@/assets/body/female-front-calves.webp"),
+			shins: require("@/assets/body/female-front-shins.webp"),
+		},
+		hits: "...................................................................................................................................................................................................................................................................................................................................................................................bb......bb..................bbbaaaaacabbb.................bbbaaaaaaabbbb................bbaaaaaaaabbbb................bbaaaaaaaabbbb................bbaaaaaaaabbbe................ddaaaaaaaaddee...............eddaaaaaaaaddde...............ddddgggggghddde...............dddgggggghh.dde...............fddhggggghh.ddf..............ffffgggggghh.fff..............ffffhggggghh.fff..............ffffhggggghhhfff..............fffhhggggghhhfff..............fffjhgggggghjjff...............fjjjggggggjjlf.................jjjgggggjjjj..................iijjjggjjjiii.................iijjjjjjjiiii.................iijjjjjjiiiii................iiijjjjjjjiiii................iiijjjjjjiiiii.................iiiijj.jiiiii.................iiiijk.jiiiik.................iiiijk.jiiii...................iiiik.iiiii...................iiiii.iiiii...................iiiii.iiiii...................iiiik..iiii......................m......m...................nnmmm....nnm.................nnnnmm..mnnnn.................nnnnnm..mnnnn.................nnnnmm..mnnnn..................nnnmm..mnnnn..................nnnm.....nnn..................nnnm.....nnn..................nnnm.....nnn...................n.......nnn...................n.......nn.............................n.............................................................................................................................................................................................",
+	},
+	"male-back": {
+		base: require("@/assets/body/male-back.webp"),
+		masks: {
+			shoulders: require("@/assets/body/male-back-shoulders.webp"),
+			traps: require("@/assets/body/male-back-traps.webp"),
+			biceps: require("@/assets/body/male-back-biceps.webp"),
+			triceps: require("@/assets/body/male-back-triceps.webp"),
+			forearms: require("@/assets/body/male-back-forearms.webp"),
+			obliques: require("@/assets/body/male-back-obliques.webp"),
+			quadriceps: require("@/assets/body/male-back-quadriceps.webp"),
+			legs: require("@/assets/body/male-back-legs.webp"),
+			hamstrings: require("@/assets/body/male-back-hamstrings.webp"),
+			glutes: require("@/assets/body/male-back-glutes.webp"),
+			calves: require("@/assets/body/male-back-calves.webp"),
+			shins: require("@/assets/body/male-back-shins.webp"),
+			lats: require("@/assets/body/male-back-lats.webp"),
+			back: require("@/assets/body/male-back-back.webp"),
+			lower_back: require("@/assets/body/male-back-lower_back.webp"),
+		},
+		hits: "..................................................................................................................................................................................................................................................................................................................................................................................cccccccccccc................ccccccccccccccc..............bbccccccccccccccb.............bbbbpppppppppppbbb............bbbbopppppppppobbb............eeeeoooppppppooeee............eeeeoooppppppoeeee...........eeeeeooopppppooeeee...........eeeeeooopppppooeeee...........eeeehoooppppoooeeee...........eeeehhooqqqqqodeeee...........ffeehhoqqqqqqo.eeff...........ffffhooqqqqqqo.ffff..........fffffhhoqqqqqqo.ffff..........fffffhhhqqqqqqh.ffff..........ffffflllllqqllllffff..........ffff.lllllllllll.fff..............llllllllllll..................llllllllllll..................illllllllllll................iillllllllllll................iikkkkkkkkkkkk................ikkkkkkkkkkkkk................ikkkkkkkkkkkkk................ikkkkkkkkkkkkk................ikkkkkk.kkkkkk................iikkkkk.kkkkkk.................ikkkkk.kkkkkk..................kkkk..ikkkk...................kkkk...kkkk...................kmmk...kmmm...................mmmm...mmmmm.................nmmmmm..mmmmm.................mmmmmm..mmmmmm................mmmmmm..mmmmmm................nmmmmm..mmmmmm.................mmmmm..mmmmm..................mmmm....mmmm..................mmmm....mmmm..................nmmm.....mmm...................n.............................n......................................................................................................................................................................................................",
+	},
+	"male-front": {
+		base: require("@/assets/body/male-front.webp"),
+		masks: {
+			chest: require("@/assets/body/male-front-chest.webp"),
+			shoulders: require("@/assets/body/male-front-shoulders.webp"),
+			traps: require("@/assets/body/male-front-traps.webp"),
+			biceps: require("@/assets/body/male-front-biceps.webp"),
+			triceps: require("@/assets/body/male-front-triceps.webp"),
+			forearms: require("@/assets/body/male-front-forearms.webp"),
+			abs: require("@/assets/body/male-front-abs.webp"),
+			obliques: require("@/assets/body/male-front-obliques.webp"),
+			quadriceps: require("@/assets/body/male-front-quadriceps.webp"),
+			legs: require("@/assets/body/male-front-legs.webp"),
+			hamstrings: require("@/assets/body/male-front-hamstrings.webp"),
+			calves: require("@/assets/body/male-front-calves.webp"),
+			shins: require("@/assets/body/male-front-shins.webp"),
+		},
+		hits: "..................................................................................................................................................................................................................................................................................................................................................................................c.........cc................bbbaaaaaaaaabccc.............bbbaaaaaaaaaabbbb.............bbbaaaaaaaaaabbbbb............bbbaaaaaaaaaabbbbb............bbbaaaaaaaaaabbbbe............ebdaaaaaaaaaaddbee............edddaaaaaaaaadddee............edddhggggghhhdddee............ddddhggggghhhdddde...........fdddhhggggghhhdddde...........fffdhhggggghhh.ddff...........ffffhhggggghhh.ffff...........ffffhhggggghhh.ffff..........fffffhgggggghhh.ffff..........fffffjgggggggjjjffff..........ffff.jjggggggjjj.fff..............jjjgggggjjjj..................iiijjgjjjiii..................iiijjjjjiiiii................iiiijjjjjiiiii................iiijjjjjjjiiii................iiijjjjjjjiiii................iiijjjjjjjiiii................iiiijjkjjiiiii................iiiijjk.jiiiii.................iiiiik.iiiiii.................iiiiik.iiiiik..................iiii..iiiii...................iiii...iiii......................m......m...................nn.mm..m.nnn.................nnnnnm..mnnnnm................nnnnnm..nnnnnn.................nnnnm..nnnnnn.................nnnnm..nnnnnn.................nnnmm...nnnn..................nnnm....mnnn..................nnnm.....nnn...................n.......nnn...................n.......nnn...........................nn.............................................................................................................................................................................................",
+	},
+} as const;

@@ -3,11 +3,15 @@
 // often with LifeSync closed, so it works from the AsyncStorage snapshots.
 import type { WidgetTaskHandlerProps } from "react-native-android-widget";
 import { markDoneToday } from "../services/habitReminderActions";
+import { logWaterInBackground } from "../services/waterReminders";
+import { GLASS_ML, WATER_ACTION } from "./bloom/BloomWidgets";
+import { GAME_WIDGETS, readGameSnapshot, renderGameWidget, writeGameSnapshot } from "./bloom/gameWidgets";
 import { FINANCE_WIDGET } from "./FinanceWidget";
 import { HABIT_DONE_ACTION, TODAY_HABITS_WIDGET } from "./TodayHabitsWidget";
 import {
 	readFinanceSnapshot,
 	readHabitSnapshot,
+	refreshGameWidgets,
 	renderFinanceWidget,
 	renderHabitWidget,
 	writeHabitSnapshot,
@@ -25,7 +29,29 @@ export async function widgetTaskHandler({
 	const colors = await readWidgetColors();
 
 	if (widgetInfo.widgetName === FINANCE_WIDGET) {
-		renderWidget(renderFinanceWidget(await readFinanceSnapshot(), colors));
+		renderWidget(renderFinanceWidget(await readFinanceSnapshot(), colors, widgetInfo));
+		return;
+	}
+	if (GAME_WIDGETS.includes(widgetInfo.widgetName)) {
+		const [game, habits] = await Promise.all([readGameSnapshot(), readHabitSnapshot()]);
+		const draw = () => renderWidget(renderGameWidget(widgetInfo.widgetName, game, habits, colors, widgetInfo));
+		if (widgetAction === "WIDGET_CLICK" && clickAction === WATER_ACTION) {
+			// The glass fills at once; saving can take a moment.
+			const pour = async (ml: number) => {
+				game.water = Math.max(0, game.water + ml);
+				await writeGameSnapshot(game);
+				draw();
+			};
+			await pour(GLASS_ML);
+			try {
+				await logWaterInBackground(GLASS_ML);
+			} catch (error) {
+				console.warn("Widget: couldn't log water", error);
+				await pour(-GLASS_ML);
+			}
+			return;
+		}
+		draw();
 		return;
 	}
 	if (widgetInfo.widgetName !== TODAY_HABITS_WIDGET) return;
@@ -43,6 +69,8 @@ export async function widgetTaskHandler({
 			draw();
 			try {
 				await markDoneToday(habitId, habit.target);
+				// The lotus and "to go" on the other widgets.
+				await refreshGameWidgets(colors);
 			} catch (error) {
 				console.warn("Widget: couldn't log habit", error);
 				habit.done -= 1;

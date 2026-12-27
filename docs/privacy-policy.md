@@ -1,6 +1,6 @@
 # LifeSync Privacy Policy
 
-_Last updated: 17 November 2026_
+_Last updated: 27 December 2026_
 
 LifeSync is a personal habit, workout, nutrition and money tracker for Android. This policy explains what the app collects, why, where it goes and how to delete it.
 
@@ -17,6 +17,8 @@ LifeSync is a personal habit, workout, nutrition and money tracker for Android. 
 **What you enter.** Habits and check-ins, workouts, nutrition, water and fasting logs, accounts, transactions, budgets, bills, savings goals, debts, and Split Wise groups and expenses. This is stored in your LifeSync account so it syncs between devices and survives reinstalling.
 
 **Split Wise.** Names, amounts and notes you add to a shared group are visible to the other members of that group.
+
+**Weekly leagues (optional).** If you join a league, the other people in your group (up to 29) see the league name you choose, your character, your tier and your points. They can't see your email, habits, workouts or money. Your phone's time zone is saved so days are counted correctly. You can leave at any time, which removes you from the group straight away.
 
 **Settings and preferences**, such as theme, reminder times and notification sounds. Most of these stay on your device.
 
@@ -61,7 +63,7 @@ If you use AI insights, summaries of the relevant data (for example habit comple
 
 ## Security
 
-Data is sent over HTTPS. Database access is protected by row-level security, so each account can only read its own rows (and groups it belongs to).
+Data is sent over HTTPS. Database access is protected by row-level security, so each account can only read its own rows (and groups it belongs to). Leagues share only the details listed above.
 
 ## Keeping and deleting your data
 

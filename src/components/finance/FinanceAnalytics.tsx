@@ -2,6 +2,7 @@
 // forecast, action plan, budgets, obligations) plus period charts.
 // The calculations live in src/services/financeAnalytics.ts.
 
+import { useOpenStyles } from "@/src/components/bloom/open";
 import { SubscriptionCheckResult } from "@/src/components/PremiumFeatureGate";
 import { useFinanceStore } from "@/src/context/financeStoreDB";
 import { Theme } from "@/src/context/themeContext";
@@ -132,7 +133,10 @@ export default function FinanceAnalytics({
 		recurringTransactions,
 	} = useFinanceStore();
 
-	const styles = createStyles(theme);
+	const styles = useOpenStyles(createStyles(theme), theme, {
+		open: ["overviewCard", "quickStat", "comparisonCard", "emptyChart", "chartCard", "accountsCard"],
+		row: ["categoryCard", "tipCard"],
+	});
 	const categories = useFinanceCategories();
 
 	const [timeRange, setTimeRange] = useState<TimeRange>("30d");

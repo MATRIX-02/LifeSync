@@ -15,5 +15,5 @@
 		"src/types/**/*.d.ts"
 	],
 	// Edge Functions run on Deno, not React Native.
-	"exclude": ["node_modules", "supabase/functions"]
+	"exclude": ["node_modules", "supabase/functions", "scripts/exercise3d"]
 }

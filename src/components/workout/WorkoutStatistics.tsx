@@ -1,6 +1,8 @@
 // Workout Statistics - Detailed analytics with muscle map visualization
 
 import { formatDurationShort } from "@/src/data/exerciseTracking";
+import { BloomProgress } from "@/src/components/bloom/train/BloomProgress";
+import { useIsBloom } from "@/src/context/gameStore";
 import { MuscleBodyMap } from "@/src/components/muscle-map";
 import { SubscriptionCheckResult } from "@/src/components/PremiumFeatureGate";
 import { Theme } from "@/src/context/themeContext";
@@ -39,6 +41,7 @@ export default function WorkoutStatistics({
 }: WorkoutStatisticsProps) {
 	// Live width - the module-level one is frozen at load and goes stale on rotation.
 	const { width } = useWindowDimensions();
+	const bloom = useIsBloom();
 	const {
 		getWorkoutStats,
 		workoutSessions,
@@ -407,6 +410,42 @@ export default function WorkoutStatistics({
 								: `0 ${weightUnit}`,
 			}));
 	};
+
+	if (bloom) {
+		const inRange = workoutSessions.filter((s) => {
+			if (!s.isCompleted) return false;
+			const from = new Date();
+			if (timeRange === "week") from.setDate(from.getDate() - 7);
+			else if (timeRange === "month") from.setMonth(from.getMonth() - 1);
+			else if (timeRange === "year") from.setFullYear(from.getFullYear() - 1);
+			else return true;
+			return new Date(s.date) >= from;
+		});
+		return (
+			<BloomProgress
+				sex={gender === "female" ? "female" : "male"}
+				range={timeRange}
+				onRange={setTimeRange}
+				heat={muscleActivity}
+				selected={selectedMuscle}
+				onMuscle={handleMusclePress}
+				workouts={inRange.length}
+				minutes={inRange.reduce((sum, s) => sum + (s.duration || 0), 0)}
+				streak={stats.currentStreak}
+				best={stats.longestStreak}
+				days={weeklyDistribution}
+				month={monthWorkoutDays}
+				top={getTopExercisesForMuscle}
+				records={personalRecords.slice(0, 5).map((pr) => ({
+					id: pr.id,
+					name: pr.exerciseName,
+					date: new Date(pr.date).toLocaleDateString(),
+					value: formatPR(pr.type, pr.value),
+					gain: pr.previousValue ? formatPR(pr.type, pr.value - pr.previousValue) : undefined,
+				}))}
+			/>
+		);
+	}
 
 	return (
 		<ScrollView

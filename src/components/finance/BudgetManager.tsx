@@ -1,4 +1,6 @@
 // Budget Manager - Create and manage budgets with progress tracking
+import { useIsBloom } from "@/src/context/gameStore";
+import { Doors, useOpenStyles } from "@/src/components/bloom/open";
 import { Alert } from "@/src/components/CustomAlert";
 import { SubscriptionCheckResult } from "@/src/components/PremiumFeatureGate";
 import { useFinanceStore } from "@/src/context/financeStoreDB";
@@ -49,9 +51,12 @@ interface BudgetManagerProps {
 	subscriptionCheck?: SubscriptionCheckResult;
 	currentBudgetCount?: number;
 	currentGoalCount?: number;
+	/** Bloom: the page that's open, held by the screen so back works. */
+	part?: BudgetTab;
+	onPart?: (part: BudgetTab) => void;
 }
 
-type BudgetTab = "budgets" | "savings" | "bills" | "debts";
+export type BudgetTab = "budgets" | "savings" | "bills" | "debts";
 
 export default function BudgetManager({
 	theme,
@@ -60,7 +65,10 @@ export default function BudgetManager({
 	subscriptionCheck,
 	currentBudgetCount = 0,
 	currentGoalCount = 0,
+	part = "budgets",
+	onPart,
 }: BudgetManagerProps) {
+	const bloom = useIsBloom();
 	const {
 		budgets,
 		savingsGoals,
@@ -87,10 +95,15 @@ export default function BudgetManager({
 		transactions,
 	} = useFinanceStore();
 
-	const styles = createStyles(theme);
+	const styles = useOpenStyles(createStyles(theme), theme, {
+		open: ["overviewCard", "savingsSummary", "billsSummary", "debtSummary", "monthDropdown"],
+		row: ["budgetItem", "savingsItem", "billItem", "debtItem"],
+		hide: ["billStatusIndicator", "billGradientOverlay"],
+	});
 	const financeCategories = useFinanceCategories();
 
-	const [activeTab, setActiveTab] = useState<BudgetTab>("budgets");
+	const [tab, setActiveTab] = useState<BudgetTab>("budgets");
+	const activeTab = bloom ? part : tab;
 	const [showAddBudget, setShowAddBudget] = useState(false);
 	const [showAddSavings, setShowAddSavings] = useState(false);
 	const [showAddBill, setShowAddBill] = useState(false);
@@ -736,6 +749,13 @@ export default function BudgetManager({
 		);
 	};
 
+	// What waits behind each row on Bloom's Plan page.
+	const money = (n: number) => `${currency}${formatAmount(n)}`;
+	const unpaid = billReminders.filter((b) => !b.isPaid && b.dueDate <= monthBounds(currentMonthKey()).to);
+	const open = debts.filter((d) => !d.isSettled);
+	const owed = (type: "owe" | "lent") =>
+		open.filter((d) => d.type === type).reduce((n, d) => n + d.remainingAmount, 0);
+
 	const renderMonthSelector = () => (
 		<>
 			<View style={styles.monthSelector}>
@@ -880,6 +900,38 @@ export default function BudgetManager({
 					</View>
 				)}
 			</View>
+
+			{bloom && onPart && isCurrentMonth && (
+				<Doors
+					inset={0}
+					items={[
+						{
+							label: "Savings goals",
+							icon: "flag-outline",
+							hint: savingsGoals.length
+								? `${money(savingsGoals.reduce((n, g) => n + g.currentAmount, 0))} of ${money(savingsGoals.reduce((n, g) => n + g.targetAmount, 0))} saved`
+								: "Put money aside for something",
+							onPress: () => onPart("savings"),
+						},
+						{
+							label: "Bills",
+							icon: "calendar-outline",
+							hint: unpaid.length
+								? `${unpaid.length} to pay, ${money(unpaid.reduce((n, b) => n + b.amount, 0))}`
+								: "Nothing waiting to be paid",
+							onPress: () => onPart("bills"),
+						},
+						{
+							label: "Owed and owing",
+							icon: "swap-horizontal-outline",
+							hint: open.length
+								? `You owe ${money(owed("owe"))}, owed ${money(owed("lent"))}`
+								: "No open debts",
+							onPress: () => onPart("debts"),
+						},
+					]}
+				/>
+			)}
 
 			{/* Category Budgets Section */}
 			<View style={styles.sectionHeader}>
@@ -1298,7 +1350,7 @@ export default function BudgetManager({
 							return (
 								<TouchableOpacity
 									key={bill.id}
-									style={[styles.billItem, isOverdue && styles.billItemOverdue]}
+									style={[styles.billItem, isOverdue && !bloom && styles.billItemOverdue]}
 									onPress={() => setShowPayBill(bill)}
 									onLongPress={() => {
 										setBillForm({
@@ -1568,7 +1620,7 @@ export default function BudgetManager({
 									key={debt.id}
 									style={[
 										styles.debtItem,
-										debt.type === "lent" && styles.debtItemLent,
+										debt.type === "lent" && !bloom && styles.debtItemLent,
 									]}
 									onPress={() => setShowPayDebt(debt)}
 								>
@@ -1754,6 +1806,7 @@ export default function BudgetManager({
 	return (
 		<View style={styles.container}>
 			{/* Tab Bar */}
+			{!bloom && (
 			<View style={styles.tabBar}>
 				{(
 					[
@@ -1784,6 +1837,7 @@ export default function BudgetManager({
 					</TouchableOpacity>
 				))}
 			</View>
+			)}
 
 			{/* Tab Content */}
 			{activeTab === "budgets" && renderBudgetsTab()}

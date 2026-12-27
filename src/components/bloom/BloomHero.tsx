@@ -13,7 +13,11 @@ import Animated, {
 	withSpring,
 } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { useLeagueStore } from "@/src/context/leagueStore";
+import { TIERS } from "@/src/services/leagueService";
+import { useRouter } from "expo-router";
 import { ART_RATIO } from "./CharacterArt";
+import { LeagueCrest } from "./LeagueCrest";
 import { LotusBloom, Petal } from "./LotusBloom";
 
 const HEIGHT = 268;
@@ -105,20 +109,21 @@ export function BloomHero({ petals, onPress }: { petals: Petal[]; onPress: () =>
 					</Animated.View>
 				</Animated.View>
 				<FadeOut color={theme.background} from={0.74} />
-				<View style={s.pills} pointerEvents="none">
-					{streak > 0 ? (
-						<View style={s.pill}>
-						<Ionicons name="flame" size={16} color={theme.warning} />
-						<Text style={s.pillText}>{streak === 1 ? "1 day" : `${streak} days`}</Text>
+				<View style={s.pills} pointerEvents="box-none">
+					<View style={s.side}>
+						{streak > 0 && (
+							<View style={s.pill}>
+								<Ionicons name="flame" size={16} color={theme.warning} />
+								<Text style={s.pillText}>{streak === 1 ? "1 day" : `${streak} days`}</Text>
+							</View>
+						)}
+						{todayXp > 0 && (
+							<View style={s.pill}>
+								<Text style={s.pillText}>+{todayXp} XP</Text>
+							</View>
+						)}
 					</View>
-					) : (
-						<View />
-					)}
-					{todayXp > 0 && (
-						<View style={s.pill}>
-							<Text style={s.pillText}>+{todayXp} XP today</Text>
-						</View>
-					)}
+					<LeaguePill s={s} />
 				</View>
 			</View>
 
@@ -138,6 +143,26 @@ export function BloomHero({ petals, onPress }: { petals: Petal[]; onPress: () =>
 	);
 }
 
+/** Where you stand this week, or the way in. Hidden until leagues are on. */
+function LeaguePill({ s }: { s: ReturnType<typeof createStyles> }) {
+	const router = useRouter();
+	const { status, table } = useLeagueStore();
+	if (status !== "in" && status !== "out") return null;
+	const me = table?.members.find((m) => m.me);
+	return (
+		<Pressable
+			style={s.pill}
+			hitSlop={10}
+			onPress={() => router.push("/(tabs)/league" as any)}
+			accessibilityRole="button"
+			accessibilityLabel={me ? `${TIERS[table!.tier]} league, place ${me.place} of ${table!.members.length}` : "Join the weekly league"}
+		>
+			<LeagueCrest tier={table?.tier ?? 0} size={24} />
+			<Text style={s.pillText}>{me ? `#${me.place}` : "League"}</Text>
+		</Pressable>
+	);
+}
+
 const createStyles = (theme: Theme) =>
 	StyleSheet.create({
 		art: { position: "absolute", bottom: 0, transformOrigin: "50% 100%" },
@@ -149,6 +174,7 @@ const createStyles = (theme: Theme) =>
 			flexDirection: "row",
 			justifyContent: "space-between",
 		},
+		side: { gap: 6, alignItems: "flex-start" },
 		pill: {
 			flexDirection: "row",
 			alignItems: "center",

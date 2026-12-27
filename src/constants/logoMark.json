@@ -1,0 +1,8 @@
+{
+	"note": "The LifeSync mark, on a 1024 box centred on 0 0. Used by scripts/generate-bloom-icons.mjs, plugins/withAnimatedSplash.js and OpeningScreen.",
+	"center": "M0 -322C138 -206 172 -30 0 226C-172 -30 -138 -206 0 -322Z",
+	"right": "M41.7 263.3C255 260.5 399.3 105.6 388 -120C306.2 -125.6 228.9 -97.3 163.6 -39.4C153.5 49.6 114.5 145.1 41.7 263.3Z",
+	"left": "M-41.7 263.3C-255 260.5 -399.3 105.6 -388 -120C-306.2 -125.6 -228.9 -97.3 -163.6 -39.4C-153.5 49.6 -114.5 145.1 -41.7 263.3Z",
+	"pivotY": 262,
+	"dy": 24
+}

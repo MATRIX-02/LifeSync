@@ -22,7 +22,7 @@ eas build -p android --profile preview   # APK; profiles: development | preview 
 
 Two route-naming traps in `app/(tabs)/`:
 - **`two.tsx` is the Settings screen** (`export default function SettingsScreen`), not a second tab.
-- `(tabs)/_layout.tsx` renders a **`Stack`**, not tabs. Navigation is a custom drawer (`SharedDrawer`).
+- `(tabs)/_layout.tsx` renders a **`Stack`** with a custom drawer (`SharedDrawer`) in Classic, and `Tabs` with `WorldBar` in Bloom.
 
 Screens are large and self-contained; feature UI is often inline rather than extracted.
 
@@ -100,8 +100,32 @@ Android channels (`habit-reminders`, `hydration-reminders`, `pomodoro-timer`, `f
 - It needs **complete** history: `habit_logs` and `finance_transactions` load through `fetchAllRows` because Supabase returns at most 1,000 rows per request.
 - `useGameProgress()` is the only way screens should read XP (one shared cached result).
 - **Fonts:** `AppText` maps every `fontWeight` to a BloomSans file in Bloom, so screens keep using plain `fontWeight`. Bold text of 20+ gets the wide heading cut. BloomSans is a renamed cut of Mona Sans (the OFL reserves the name "Mona").
-- **Characters:** `assets/characters/<look>-<stage>.webp` (832:1024, transparent, edges faded), catalogued in `src/constants/characters.ts`. All art is original; never add art from another app.
+- **Characters:** `assets/characters/<look>-<stage>.webp` (832:1024, transparent, edges faded), catalogued in `src/constants/characters.ts`. All art is original; never add art from another app. Every picture is framed differently, so new art needs its head measured in `HEADS`, or small round portraits look zoomed.
 - **Visual language:** one petal per habit in that habit's colour (`LotusBloom`), leaf-shaped day cells, and the leaf shape only for progress. Everything else uses the theme and normal rounded corners, and must work in every theme.
+- **Worlds:** Bloom is one place seen from different spots. `World` (`src/components/bloom/world/`) draws the scene, title and parallax; art is `assets/scenes/`, catalogued in `src/constants/scenes.ts`. Habits is a painted scroll of the day (`HabitScroll`), FitZone a hall with the body and slanted shapes, Money Hub a pond whose water level is what's left this month, You the summit. Give a new screen its own shape; don't reuse another module's.
+- **Habits scroll:** each habit gets a painting (`placesFor` in `src/data/habitPlaces.ts`, matched by name, then icon). Unfinished ones show the moonlit copy; a tap lets the daylight one in from the flower. `assets/places/` is made by `scripts/generate-habit-places.mjs`, which bakes in the hill edge, the shade behind the name and the crop (`FOCUS`); its sizes must match `HILL` and `RATIO` in `HabitScroll.tsx`.
+- **Navigation:** the bar has the enabled modules in the user's order, the lotus "+" in the middle, and You; Calm joins when the number of modules is even, so both sides stay equal (`WorldBar`). A module shows at most three `Sections`; everything else is a page with `PageHeader` and back, opened from `Doors` rows that say what's waiting there. Food and Plan hold their open page in the route file (`part` / `onPart`) so Android back works. Adding belongs to the lotus button, not a second "+".
+- **No boxes:** shared screens keep their Classic styles and pass them through `useOpenStyles(styles, theme, { open, row, hide })` (`bloom/open.tsx`), which strips the cards in Bloom only.
+- **Moments:** `useMoments().show()` plays the full-screen animations (full bloom, workout, income, over / near budget). Money ones are decided by `judgeSpend` in `services/game/money.ts`. Show one only after the row is confirmed saved: `addTransaction` and `finishWorkout` log failures without throwing.
+- **Quests, shields, 66 days:** `services/game/quests.ts` picks three quests a day from the date and enabled modules; collected XP goes to `bankedXp`. Shields and the journey are derived from history. `XpGuide` prints the numbers from the rules, so change the rule, not the text.
+- **Presets:** `src/data/habitPresets.ts` (our own wording). **Body:** `bloom/body/BodyModel.tsx`, rendered from the same 3D figure as the exercises; Classic keeps `MuscleBodyMap`.
+- Android ignores `skewX`: draw slanted shapes as SVG paths.
+- **3D exercises** (both designs): 680 animations by TalktoFit plus gym3d machines, both MIT; keep `scripts/exercise3d/LICENSE.txt` and the credit line in `ExerciseDetailSheet`. They're packed into `assets/exercise3d/*.pack` by `scripts/exercise3d/` and play offline. `pack` is an asset extension in `metro.config.js`.
+- **Workout in progress:** `ActiveWorkoutScreen` keeps all the logic (rest, stopwatch, sets) and draws `bloom/train/BloomWorkout` in Bloom, its own page in Classic. Slanted shapes come from `bloom/train/slant.tsx`; the exercise list (`ExercisePicker`) and the kit sheets (`KitSheets`) are shared with the Train page. `CustomAlert` shows `BloomAlert` in Bloom.
+- **Food:** `NutriPlan` draws `bloom/food/` (a table: glass, bowl) in Bloom; its Classic branch is separate.
+- **Calm** (`app/(tabs)/calm.tsx`, `bloom/calm/`, `src/data/calm.ts`): sittings live only on the phone (`calmStore`). Leaving a sitting must stop its sound and keep its minutes. Sounds come from `scripts/generate-calm-sounds.mjs`. Quiet minutes give XP but don't count for the streak or leagues.
+- **Icon and opening** (both designs): the mark is `src/constants/logoMark.json`, one white three-petal shape on a plain ground. `scripts/generate-bloom-icons.mjs` makes the icons from it (Lotus, Blossom, Paper); `generate-icons.py` only the older leaf ones. Tapping the icon plays `plugins/withAnimatedSplash.js` (Android 12+, native, needs a new build), then `OpeningScreen` opens the petals onto the app. It moves transforms only, because the first screen is still mounting; `SplashScreen.hideAsync()` waits until it is drawn.
+- **Switched-off modules:** `useModuleRedirect` sends their screen elsewhere, only when focused. Bloom keeps every tab mounted, and two redirects at once fail ("REPLACE was not handled").
+- **Traps:** in a full-screen modal use `useKeyboardHeight` (not `KeyboardAvoidingView`), and move sheets with a transform (an entering animation keeps a stale height). `easeOut` in `motion.ts` is React Native's and crashes inside a Reanimated animation: use Reanimated's `Easing`. `PressableScale` puts `style` on an inner view, so `flex: 1` needs a wrapping `View`. `SafeAreaFrame` zeroes insets inside screens: use `useTopInset()`, or `initialWindowMetrics` in a full-screen modal. `fontFamily: undefined` in a style beats `AppText`'s font.
+- **Leagues** (`docs/LEAGUES.md`, `scripts/leagues.sql`): the server works out points from saved activity; the app never sends a score. Entry points stay hidden while the SQL hasn't been run (`status: "unavailable"`). Call the functions through `supabaseDirect`, never the queued client.
+
+## Home screen widgets (Android)
+
+`src/widgets/`: Today's habits and Money (both designs), and You, Lotus, Water, Train, Calm (`bloom/`). Declared in `app.json` with a `previewImage`; a new one needs a native build.
+
+- Drawings are SVG strings and need an explicit `width` / `height`, or they're fitted into a square. A `flex` weight is cut to a whole number, so use 0-100, not 0-1.
+- `refreshGameWidgets` / `syncGame` in `widgetSync.ts` redraw them; taps with the app closed run in `widgetTaskHandler.tsx`.
+- A widget opens the app with `lifesync://<tab>`. `useNavigationPersistence` always replaces the first route, so a new target must be added to its `LINKED_ROUTE`.
 
 ## Removed: Study Hub
 
@@ -111,6 +135,7 @@ The Study module was removed; its code is preserved on the `archive/study-hub` b
 
 Tag-driven: pushing to `main` releases nothing. `npm run release -- patch|minor|major` (on `main`, clean tree) bumps `expo.version` **and** `expo.android.versionCode` in `app.json`, creates `docs/releases/vX.Y.Z.md` for user-facing notes, commits and tags - without pushing. Pushing the `vX.Y.Z` tag runs `.github/workflows/release-apk.yml`, which builds a signed APK and publishes the GitHub Release. Full process, secrets and the no-Actions fallback: `docs/RELEASING.md`.
 
+- `plugins/withFreshUpdatesResources.js` must stay: without it an incremental release build keeps an old asset list, and the app stops at launch on the first new font. Debug builds don't show it, so open the release APK once before publishing.
 - Never build a release with the debug key - it can't install over existing installs. The workflow refuses to.
 - Release notes are for users: plain language, grouped by module, no file paths.
 - `EXPO_PUBLIC_*` values ship inside the APK. Never put a server secret in one.

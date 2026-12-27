@@ -10,6 +10,7 @@
 // old sessions simply have reps/weight and still render.
 
 import type { Exercise, WorkoutExercise, WorkoutSet } from "@/src/types/workout";
+import { DEMO_TRACKING } from "./exercise3d/library";
 import { getExerciseById } from "./exerciseDatabase";
 
 export type TrackingType =
@@ -142,7 +143,7 @@ export function getTracking(
 	exerciseId: string,
 	category?: Exercise["category"],
 ): TrackingType {
-	const known = TRACKING_BY_ID[exerciseId];
+	const known = TRACKING_BY_ID[exerciseId] ?? DEMO_TRACKING[exerciseId];
 	if (known) return known;
 	return byCategory(category ?? getExerciseById(exerciseId)?.category);
 }

@@ -1,5 +1,6 @@
 import { characterById } from "@/src/constants/characters";
 import { useAuthStore } from "@/src/context/authStore";
+import { useSittings } from "@/src/context/calmStore";
 import { useFinanceStore } from "@/src/context/financeStoreDB";
 import { useGameStore } from "@/src/context/gameStore";
 import { useHabitStore } from "@/src/context/habitStoreDB";
@@ -17,13 +18,14 @@ export function useGameProgress() {
 	const logs = useHabitStore((s) => s.logs);
 	const workouts = useWorkoutStore((s) => s.workoutSessions);
 	const transactions = useFinanceStore((s) => s.transactions);
+	const sittings = useSittings(userId);
 	const player = useGameStore((s) => s.players[userId]);
 
-	const deps = [habits, logs, workouts, transactions, player?.bankedXp, dayNumber(new Date())];
+	const deps = [habits, logs, workouts, transactions, sittings, player?.bankedXp, dayNumber(new Date())];
 	if (!cache || cache.deps.some((d, i) => d !== deps[i])) {
 		cache = {
 			deps,
-			value: computeProgress({ habits, logs, workouts, transactions, bankedXp: player?.bankedXp }),
+			value: computeProgress({ habits, logs, workouts, transactions, sittings, bankedXp: player?.bankedXp }),
 		};
 	}
 

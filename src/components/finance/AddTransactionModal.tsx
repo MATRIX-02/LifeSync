@@ -11,6 +11,8 @@
 import { Alert } from "@/src/components/CustomAlert";
 import { SubscriptionCheckResult } from "@/src/components/PremiumFeatureGate";
 import { useFinanceStore } from "@/src/context/financeStoreDB";
+import { playMoneyMoment } from "@/src/components/bloom/moments/moneyMoment";
+import { useIsBloom } from "@/src/context/gameStore";
 import { Theme } from "@/src/context/themeContext";
 import { useFinanceCategories } from "@/src/hooks/useFinanceCategories";
 import {
@@ -83,6 +85,7 @@ export default function AddTransactionModal({
 	transaction = null,
 }: AddTransactionModalProps) {
 	const { accounts, addTransaction, updateTransaction } = useFinanceStore();
+	const bloom = useIsBloom();
 	const styles = createStyles(theme);
 
 	const [transactionType, setTransactionType] =
@@ -202,6 +205,7 @@ export default function AddTransactionModal({
 
 		// Await the database write so a failure surfaces before the sheet closes.
 		setSubmitting(true);
+		const countBefore = useFinanceStore.getState().transactions.length;
 		try {
 			if (transaction) {
 				await updateTransaction(transaction.id, {
@@ -243,6 +247,24 @@ export default function AddTransactionModal({
 
 		setSubmitting(false);
 		onClose();
+		// Bloom answers with a moment. The store logs a failed insert without
+		// throwing, so only play one when the row really arrived.
+		if (bloom && !transaction) {
+			if (useFinanceStore.getState().transactions.length > countBefore) {
+				playMoneyMoment(
+					{
+						type: transactionType,
+						amount: parseFloat(amount),
+						category: selectedCategory,
+						date: toDateKey(when),
+					},
+					categories.getInfo(transactionType, selectedCategory)?.name ?? "This budget",
+				);
+			} else {
+				Alert.error("Not saved", "The transaction could not be saved. Please try again.");
+			}
+			return;
+		}
 		Alert.alert(
 			"Success",
 			`Transaction ${transaction ? "updated" : "added"} successfully!`,

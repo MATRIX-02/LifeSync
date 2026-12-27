@@ -15,10 +15,14 @@ export interface WidgetColors {
 	track: string;
 	success: string;
 	error: string;
+	/** Draw the Bloom version of a widget. */
+	bloom?: boolean;
 }
 
+type ColorKey = Exclude<keyof WidgetColors, "bloom">;
+
 // Lotus, until the app has saved the theme.
-const DEFAULT_COLORS: WidgetColors = {
+const DEFAULT_COLORS: Record<ColorKey, string> = {
 	bg: "#060F2B",
 	row: "#0D1A3A",
 	text: "#FFFFFF",
@@ -31,7 +35,8 @@ const DEFAULT_COLORS: WidgetColors = {
 
 const COLORS_KEY = "widget:colors";
 
-export const widgetColorsFromTheme = (t: Theme): WidgetColors => ({
+export const widgetColorsFromTheme = (t: Theme, bloom = false): WidgetColors => ({
+	bloom,
 	bg: t.background,
 	row: t.surface,
 	text: t.text,
@@ -45,9 +50,9 @@ export const widgetColorsFromTheme = (t: Theme): WidgetColors => ({
 export const isHex = (c: unknown): c is ColorProp => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
 
 /** Every colour validated as #RRGGBB (the widget renderer accepts no other form). */
-export function resolveColors(colors?: Partial<WidgetColors> | null): Record<keyof WidgetColors, ColorProp> {
-	const out = {} as Record<keyof WidgetColors, ColorProp>;
-	for (const key of Object.keys(DEFAULT_COLORS) as (keyof WidgetColors)[]) {
+export function resolveColors(colors?: Partial<WidgetColors> | null): Record<ColorKey, ColorProp> {
+	const out = {} as Record<ColorKey, ColorProp>;
+	for (const key of Object.keys(DEFAULT_COLORS) as ColorKey[]) {
 		const c = colors?.[key];
 		out[key] = isHex(c) ? c : (DEFAULT_COLORS[key] as ColorProp);
 	}

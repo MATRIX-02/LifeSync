@@ -1,11 +1,13 @@
 // Transaction List - Full transaction history with filters
 
+import { useOpenStyles } from "@/src/components/bloom/open";
 import { Alert } from "@/src/components/CustomAlert";
 import { supabase } from "@/src/config/supabase";
 import AddTransactionModal from "@/src/components/finance/AddTransactionModal";
 import { SubscriptionCheckResult } from "@/src/components/PremiumFeatureGate";
 import { useFinancePrefsStore } from "@/src/context/financePrefsStore";
 import { useFinanceStore } from "@/src/context/financeStoreDB";
+import { useIsBloom } from "@/src/context/gameStore";
 import { objectToCamelCase } from "@/src/context/financeStoreDB/helpers";
 import { Theme } from "@/src/context/themeContext";
 import { useFinanceCategories } from "@/src/hooks/useFinanceCategories";
@@ -245,8 +247,12 @@ export default function TransactionList({
 		deleteTransactions,
 	} = useFinanceStore();
 	const { hideBalance, toggleHideBalance } = useFinancePrefsStore();
+	// Bloom adds from the lotus button in the bar.
+	const bloom = useIsBloom();
 
-	const styles = createStyles(theme);
+	const styles = useOpenStyles(createStyles(theme), theme, {
+		row: ["transactionItem"],
+	});
 	const categories = useFinanceCategories();
 	const { refreshing, onRefresh } = useModuleRefresh("finance");
 
@@ -1184,7 +1190,7 @@ export default function TransactionList({
 
 			{/* Add a transaction from here too, not just from the Home tab.
 			    Hidden during multi-select, where the bar owns the actions. */}
-			{!selectionMode && (
+			{!selectionMode && !bloom && (
 				<TouchableOpacity
 					style={styles.addFab}
 					onPress={() => setShowAddTransaction(true)}

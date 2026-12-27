@@ -4,6 +4,9 @@ const path = require("path");
 
 const config = getDefaultConfig(__dirname);
 
+// The 3D exercise data (see scripts/exercise3d).
+config.resolver.assetExts.push("pack");
+
 // react-native's index loads Text from "./Libraries/Text/Text". Point that one
 // import at src/utils/AppText.tsx, which wraps the real Text, so every
 // `import { Text } from "react-native"` gets the user's text size and the

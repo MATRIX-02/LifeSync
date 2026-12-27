@@ -1,6 +1,7 @@
 // Exercise Database - Pre-built exercises library
 
 import { Exercise, MuscleGroup } from "../types/workout";
+import { DEMO_EXERCISES } from "./exercise3d/library";
 
 // Raw exercise data (without targetMuscles computed)
 const RAW_EXERCISE_DATABASE: Omit<Exercise, "targetMuscles">[] = [
@@ -2016,13 +2017,37 @@ const RAW_EXERCISE_DATABASE: Omit<Exercise, "targetMuscles">[] = [
 	},
 ];
 
-// Add targetMuscles computed property to all exercises
-export const EXERCISE_DATABASE: Exercise[] = RAW_EXERCISE_DATABASE.map(
-	(ex) => ({
-		...ex,
-		targetMuscles: [...ex.primaryMuscles, ...ex.secondaryMuscles],
-	})
-);
+const withTargets = (ex: Omit<Exercise, "targetMuscles">): Exercise => ({
+	...ex,
+	targetMuscles: [...ex.primaryMuscles, ...ex.secondaryMuscles],
+});
+
+/** The hand-written ones. Short enough to send along when asking for a plan. */
+export const CORE_EXERCISES: Exercise[] = RAW_EXERCISE_DATABASE.map(withTargets);
+
+// The well-known ones first, then the rest of the 3D library by name.
+export const EXERCISE_DATABASE: Exercise[] = [
+	...CORE_EXERCISES,
+	...DEMO_EXERCISES.map(withTargets).sort((a, b) => a.name.localeCompare(b.name)),
+];
+
+const byId = new Map(EXERCISE_DATABASE.map((ex) => [ex.id, ex]));
+
+/** Every word has to appear somewhere, in any order: "bench dumbbell" finds the dumbbell bench press. */
+export const matchesExercise = (
+	ex: { name: string; primaryMuscles: string[]; secondaryMuscles?: string[]; equipment?: string | string[]; category?: string },
+	query: string
+): boolean => {
+	const text = [ex.name, ...ex.primaryMuscles, ...(ex.secondaryMuscles ?? []), ex.equipment ?? "", ex.category ?? ""]
+		.join(" ")
+		.toLowerCase()
+		.replace(/[-_]/g, " ");
+	return query
+		.toLowerCase()
+		.replace(/[-_]/g, " ")
+		.split(/\s+/)
+		.every((word) => text.includes(word));
+};
 
 // Get exercises by muscle group
 export const getExercisesByMuscle = (muscle: MuscleGroup): Exercise[] => {
@@ -2041,19 +2066,12 @@ export const getExercisesByCategory = (
 
 // Get exercise by ID
 export const getExerciseById = (id: string): Exercise | undefined => {
-	return EXERCISE_DATABASE.find((ex) => ex.id === id);
+	return byId.get(id);
 };
 
 // Search exercises
-export const searchExercises = (query: string): Exercise[] => {
-	const lowerQuery = query.toLowerCase();
-	return EXERCISE_DATABASE.filter(
-		(ex) =>
-			ex.name.toLowerCase().includes(lowerQuery) ||
-			ex.primaryMuscles.some((m) => m.includes(lowerQuery)) ||
-			ex.category.includes(lowerQuery)
-	);
-};
+export const searchExercises = (query: string): Exercise[] =>
+	EXERCISE_DATABASE.filter((ex) => matchesExercise(ex, query));
 
 /**
  * Lumbar / sciatica rehab exercises, grouped by directional preference.

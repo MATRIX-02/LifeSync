@@ -1,6 +1,10 @@
 // NutriPlan - Comprehensive Meal & Nutrition Tracker
 // Features: Meal logging, Food search, Gut health, Hydration, Fasting, Insights
 
+import { useIsBloom } from "@/src/context/gameStore";
+import { useOpenStyles } from "@/src/components/bloom/open";
+import { BloomFood } from "@/src/components/bloom/food/BloomFood";
+import { FastingPage, FoodInsightsPage, GutPage, WaterPage } from "@/src/components/bloom/food/FoodPages";
 import { Alert } from "@/src/components/CustomAlert";
 import { supabase } from "@/src/config/supabase";
 import { useAuthStore } from "@/src/context/authStore";
@@ -58,9 +62,15 @@ const { width } = Dimensions.get("window");
 
 interface NutriPlanProps {
 	theme: Theme;
+	/** Bloom: the page that's open, held by the screen so back works. */
+	part?: SubTab;
+	onPart?: (part: SubTab) => void;
+	/** Bloom: the section words, drawn on the picture. */
+	nav?: React.ReactNode;
 }
 
-export default function NutriPlan({ theme }: NutriPlanProps) {
+export default function NutriPlan({ theme, part, onPart, nav }: NutriPlanProps) {
+	const bloom = useIsBloom();
 	// Live width - the module-level one is frozen at load and goes stale on rotation.
 	const { width } = useWindowDimensions();
 	const store = useNutritionStore();
@@ -111,7 +121,8 @@ export default function NutriPlan({ theme }: NutriPlanProps) {
 	}, [profile?.id]);
 
 	// State
-	const [activeSubTab, setActiveSubTab] = useState<SubTab>("hydration");
+	const [subTab, setActiveSubTab] = useState<SubTab>("hydration");
+	const activeSubTab = bloom ? (part ?? "hydration") : subTab;
 	const [showAddMealModal, setShowAddMealModal] = useState(false);
 	const [showFoodSearchModal, setShowFoodSearchModal] = useState(false);
 	const [showGutLogModal, setShowGutLogModal] = useState(false);
@@ -259,7 +270,7 @@ export default function NutriPlan({ theme }: NutriPlanProps) {
 	// STYLES
 	// ============================================
 
-	const styles = StyleSheet.create({
+	const boxed = StyleSheet.create({
 		container: {
 			flex: 1,
 			backgroundColor: theme.background,
@@ -764,6 +775,7 @@ export default function NutriPlan({ theme }: NutriPlanProps) {
 			alignItems: "center",
 		},
 	});
+	const styles = useOpenStyles(boxed, theme, { open: ["card", "fastingCard", "goalCard"], row: ["insightCard"] });
 
 	// ============================================
 	// HANDLERS
@@ -1332,8 +1344,8 @@ export default function NutriPlan({ theme }: NutriPlanProps) {
 		</ScrollView>
 	);
 
-	const renderHydrationTab = () => {
-		const week = Array.from({ length: 7 }, (_, i) => {
+	const waterWeek = () => {
+		return Array.from({ length: 7 }, (_, i) => {
 			const date = new Date();
 			date.setDate(date.getDate() - (6 - i));
 			const totalMl =
@@ -1344,6 +1356,10 @@ export default function NutriPlan({ theme }: NutriPlanProps) {
 							.reduce((sum, log) => sum + log.amount, 0);
 			return { date, totalMl };
 		});
+	};
+
+	const renderHydrationTab = () => {
+		const week = waterWeek();
 
 		return (
 			<HydrationTab
@@ -1859,13 +1875,84 @@ export default function NutriPlan({ theme }: NutriPlanProps) {
 	// MAIN RENDER
 	// ============================================
 
+	const next = nextWaterReminder(waterConfig, dailySummary.waterGoal);
+	const reminder = waterRemindersEnabled ? (next ? `Next reminder ${next}` : "Reminders on") : "Set reminders";
+	const renderBloom = () => {
+		switch (activeSubTab) {
+			case "fasting":
+				return (
+					<FastingPage
+						fast={store.currentFasting ? currentFast : null}
+						type={selectedFastingType}
+						setType={setSelectedFastingType}
+						custom={customFastingHours}
+						setCustom={setCustomFastingHours}
+						onStart={handleStartFast}
+						onEnd={handleEndFast}
+					/>
+				);
+			case "gut":
+				return <GutPage onLog={() => setShowGutLogModal(true)} />;
+			case "insights":
+				return <FoodInsightsPage insights={insights} />;
+			case "water":
+				return (
+					<WaterPage
+						goal={dailySummary.waterGoal}
+						week={waterWeek()}
+						logs={todayWaterLogs}
+						reminder={reminder}
+						onReminders={() => setShowReminderSettingsModal(true)}
+						onGoal={() => setShowWaterGoalModal(true)}
+						onDelete={(id) => store.deleteHydrationLog(id)}
+					/>
+				);
+			default:
+				return (
+					<BloomFood
+						nav={nav}
+						water={todayWater}
+						summary={dailySummary}
+						meals={todayMeals as any}
+						ideas={foodRecommendations}
+						fast={store.currentFasting ? currentFast : null}
+						reminder={reminder}
+						onWater={handleLogWater}
+						onUndoWater={async () => {
+							const latest = todayWaterLogs[0];
+							if (latest) await store.deleteHydrationLog(latest.id);
+						}}
+						onOtherAmount={() => {
+							setCustomWaterAmount("");
+							setShowCustomWaterModal(true);
+						}}
+						onMeal={(type) => {
+							setSelectedMealType(type);
+							setShowAddMealModal(true);
+						}}
+						onIdea={(food) => {
+							setSelectedFoods([{ food, quantity: 1 }]);
+							setShowAddMealModal(true);
+						}}
+						onDeleteMeal={(id) => void store.deleteMealLog(id)}
+						onGoals={() => setShowGoalSetupModal(true)}
+						onPart={(to) => onPart?.(to)}
+					/>
+				);
+		}
+	};
+
 	return (
 		<View style={styles.container}>
+			{!bloom && (
 			<StatusBar
 				barStyle={isDark ? "light-content" : "dark-content"}
 				backgroundColor={theme.background}
 			/>
+			)}
 
+			{!bloom && (
+			<>
 			{/* Header */}
 			<View style={styles.header}>
 				<Text style={styles.headerTitle}>NutriPlan</Text>
@@ -1925,8 +2012,11 @@ export default function NutriPlan({ theme }: NutriPlanProps) {
 					)
 				)}
 			</View>
+			</>
+			)}
 
 			{/* Content */}
+			{bloom ? renderBloom() : (
 			<View style={styles.content}>
 				{activeSubTab === "log" && renderMealLogTab()}
 				{activeSubTab === "hydration" && renderHydrationTab()}
@@ -1963,6 +2053,7 @@ export default function NutriPlan({ theme }: NutriPlanProps) {
 					/>
 				)}
 			</View>
+			)}
 
 			{/* Modals */}
 			{renderAddMealModal()}

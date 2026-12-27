@@ -1,4 +1,7 @@
+import { LeagueCrest } from "@/src/components/bloom/LeagueCrest";
 import { useAuthStore } from "@/src/context/authStore";
+import { useIsBloom } from "@/src/context/gameStore";
+import { useLeagueStore } from "@/src/context/leagueStore";
 import { ModuleType, useModuleStore } from "@/src/context/moduleContext";
 import { Theme } from "@/src/context/themeContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -75,6 +78,9 @@ export const SharedDrawer: React.FC<SharedDrawerProps> = ({
 	const router = useRouter();
 	const { profile: authProfile, user } = useAuthStore();
 	const { enabledModules, moduleOrder } = useModuleStore();
+	const bloom = useIsBloom();
+	const league = useLeagueStore();
+	const showLeague = bloom && (league.status === "in" || league.status === "out");
 	// In landscape the drawer is only a few hundred dp tall, so the tall profile
 	// header would push the module list off-screen.
 	const { width: winWidth, height: winHeight } = useWindowDimensions();
@@ -249,6 +255,32 @@ export const SharedDrawer: React.FC<SharedDrawerProps> = ({
 				<View style={styles.drawerDivider} />
 
 				<Text style={styles.drawerSectionTitle}>GENERAL</Text>
+
+				{showLeague && (
+					<TouchableOpacity
+						style={styles.drawerItem}
+						onPress={() => {
+							onCloseDrawer();
+							router.push("/(tabs)/league" as any);
+						}}
+					>
+						<View
+							style={[
+								styles.drawerItemIconNew,
+								{ backgroundColor: theme.warning + "20" },
+							]}
+						>
+							<LeagueCrest tier={league.table?.tier ?? 0} size={30} />
+						</View>
+						<View style={styles.drawerItemContent}>
+							<Text style={styles.drawerItemText}>League</Text>
+							<Text style={styles.drawerItemSubtext}>
+								{league.table ? "See this week's table" : "Compete each week"}
+							</Text>
+						</View>
+						<Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
+					</TouchableOpacity>
+				)}
 
 				<TouchableOpacity
 					style={styles.drawerItem}

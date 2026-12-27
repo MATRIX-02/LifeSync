@@ -1,4 +1,5 @@
 // Insights Tab Component
+import { useIsBloom } from "@/src/context/gameStore";
 import { PremiumFeatureGate } from "@/src/components/PremiumFeatureGate";
 import { Theme } from "@/src/context/themeContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -25,6 +26,7 @@ export const InsightsTab = ({
 	macroBreakdown,
 	insights,
 }: InsightsTabProps) => {
+	const bloom = useIsBloom();
 	const weeklyAvg = store.getWeeklyAverages();
 	const [showAiAnalysis, setShowAiAnalysis] = useState(false);
 
@@ -421,13 +423,17 @@ export const InsightsTab = ({
 						return (
 							<View
 								key={index}
-								style={{
-									backgroundColor: theme.surface,
-									borderRadius: 12,
-									padding: 16,
-									borderLeftWidth: 4,
-									borderLeftColor: iconColor,
-								}}
+								style={
+									bloom
+										? { paddingVertical: 8 }
+										: {
+												backgroundColor: theme.surface,
+												borderRadius: 12,
+												padding: 16,
+												borderLeftWidth: 4,
+												borderLeftColor: iconColor,
+											}
+								}
 							>
 								<View
 									style={{ flexDirection: "row", alignItems: "flex-start" }}

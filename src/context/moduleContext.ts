@@ -156,9 +156,13 @@ const useModuleStoreBase = create<ModuleStore>()(
 				) {
 					state.enabledModules = defaultModules;
 				} else if (state && state.enabledModules) {
-					// Merge in any new default modules that were added
+					// Switch on modules added in an update. One that's in the saved
+					// order but not enabled was switched off by the user: leave it.
+					const known = Array.isArray(state.moduleOrder)
+						? state.moduleOrder
+						: defaultModules;
 					const newModules = defaultModules.filter(
-						(m) => !state.enabledModules.includes(m),
+						(m) => !known.includes(m) && !state.enabledModules.includes(m),
 					);
 					if (newModules.length > 0) {
 						state.enabledModules = [...state.enabledModules, ...newModules];

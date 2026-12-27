@@ -8,10 +8,17 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { useEffect } from "react";
 import { Platform } from "react-native";
+import { supabaseDirect } from "../config/supabase";
 import { useFinanceCategoryStore } from "../context/financeCategoryStore";
 import { useFinanceStore } from "../context/financeStoreDB";
 import { useHabitStore } from "../context/habitStoreDB";
 import type { Theme } from "../context/themeContext";
+import { useCalmStore } from "../context/calmStore";
+import { useGameStore, useIsBloom } from "../context/gameStore";
+import { useNutritionStore } from "../context/nutritionStoreDB";
+import { useWorkoutStore } from "../context/workoutStoreDB";
+import { BloomHabitsWidget, BloomMoneyWidget } from "./bloom/BloomWidgets";
+import { buildGameSnapshot, GAME_WIDGETS, readGameSnapshot, renderGameWidget, writeGameSnapshot } from "./bloom/gameWidgets";
 import { FINANCE_WIDGET, FinanceSnapshot, FinanceWidget } from "./FinanceWidget";
 import { TODAY_HABITS_WIDGET, TodayHabitsWidget, WidgetHabit } from "./TodayHabitsWidget";
 import { readWidgetColors, WidgetColors, widgetColorsFromTheme, writeWidgetColors } from "./widgetTheme";
@@ -63,7 +70,9 @@ function buildHabitSnapshot(): HabitSnapshot {
 }
 
 export const renderHabitWidget = (snap: HabitSnapshot, colors: WidgetColors, width: number) =>
-	React.createElement(TodayHabitsWidget, { habits: snap.habits, signedIn: snap.signedIn, colors, width });
+	colors.bloom
+		? React.createElement(BloomHabitsWidget, { habits: snap.habits, signedIn: snap.signedIn, colors })
+		: React.createElement(TodayHabitsWidget, { habits: snap.habits, signedIn: snap.signedIn, colors, width });
 
 // ============== FINANCE ==============
 
@@ -146,12 +155,14 @@ function buildFinanceSnapshot(): FinanceSnapshot {
 	};
 }
 
-export const renderFinanceWidget = (snap: FinanceSnapshot, colors: WidgetColors) =>
-	React.createElement(FinanceWidget, { data: snap, colors });
+export const renderFinanceWidget = (snap: FinanceSnapshot, colors: WidgetColors, size: { width: number; height: number }) =>
+	colors.bloom
+		? React.createElement(BloomMoneyWidget, { data: snap, colors, size })
+		: React.createElement(FinanceWidget, { data: snap, colors });
 
 // ============== REDRAW ==============
 
-async function redraw(widgetName: string, render: (info: { width: number }) => React.JSX.Element) {
+async function redraw(widgetName: string, render: (info: { width: number; height: number }) => React.JSX.Element) {
 	if (Platform.OS !== "android") return;
 	try {
 		const { requestWidgetUpdate } = require("react-native-android-widget");
@@ -170,7 +181,20 @@ export async function refreshHabitWidget(snap?: HabitSnapshot, colors?: WidgetCo
 export async function refreshFinanceWidget(snap?: FinanceSnapshot, colors?: WidgetColors) {
 	const s = snap ?? (await readFinanceSnapshot());
 	const c = colors ?? (await readWidgetColors());
-	await redraw(FINANCE_WIDGET, () => renderFinanceWidget(s, c));
+	await redraw(FINANCE_WIDGET, (info) => renderFinanceWidget(s, c, info));
+}
+
+/** Redraws You, Lotus, Water, Train and Calm from what's saved. */
+export async function refreshGameWidgets(colors?: WidgetColors) {
+	const [game, habits, c] = await Promise.all([readGameSnapshot(), readHabitSnapshot(), colors ?? readWidgetColors()]);
+	for (const name of GAME_WIDGETS) await redraw(name, (info) => renderGameWidget(name, game, habits, c, info));
+}
+
+/** No user in the store means signed out only when there's no session: at launch it means "not loaded yet". */
+async function isSigningIn(userId: string | null | undefined) {
+	if (userId) return false;
+	const saved = await supabaseDirect.auth.getSession().catch(() => null);
+	return !!saved?.data.session;
 }
 
 /** Calls fn at most once per `ms`, after the last call. */
@@ -186,7 +210,7 @@ function debounce(fn: () => void, ms: number) {
 
 /** Mounted once in the root layout: mirrors data and theme changes to the widgets. */
 export function useWidgetSync(theme: Theme): void {
-	const colors = widgetColorsFromTheme(theme);
+	const colors = widgetColorsFromTheme(theme, useIsBloom());
 	const colorKey = Object.values(colors).join();
 
 	useEffect(() => {
@@ -197,6 +221,7 @@ export function useWidgetSync(theme: Theme): void {
 			const store = useHabitStore.getState();
 			// Before the first load an empty list means "not loaded", not "no habits".
 			if (store.userId && !store.hasLoaded) return;
+			if (await isSigningIn(store.userId)) return;
 			const snap = buildHabitSnapshot();
 			await writeHabitSnapshot(snap);
 			await refreshHabitWidget(snap, colors);
@@ -205,13 +230,43 @@ export function useWidgetSync(theme: Theme): void {
 		const syncFinance = debounce(async () => {
 			const store = useFinanceStore.getState();
 			if (store.userId && store.isLoading) return;
+			if (await isSigningIn(store.userId)) return;
 			const snap = buildFinanceSnapshot();
 			await AsyncStorage.setItem(FINANCE_KEY, JSON.stringify(snap));
 			await refreshFinanceWidget(snap, colors);
 		}, 500);
 
+		// Later than the other two: it shows the habits they have just saved.
+		const syncGame = debounce(async () => {
+			const snap = await buildGameSnapshot().catch(() => null);
+			if (!snap) return;
+			await writeGameSnapshot(snap);
+			await refreshGameWidgets(colors);
+		}, 1200);
+
 		syncHabits();
 		syncFinance();
+		syncGame();
+		const unsubGame = [
+			useHabitStore.subscribe((s, p) => {
+				if (s.habits !== p.habits || s.logs !== p.logs || s.hasLoaded !== p.hasLoaded) syncGame();
+			}),
+			useWorkoutStore.subscribe((s, p) => {
+				if (s.workoutSessions !== p.workoutSessions || s.isLoading !== p.isLoading) syncGame();
+			}),
+			useFinanceStore.subscribe((s, p) => {
+				if (s.transactions !== p.transactions || s.lastLoadedAt !== p.lastLoadedAt) syncGame();
+			}),
+			useNutritionStore.subscribe((s, p) => {
+				if (s.hydrationLogs !== p.hydrationLogs || s.nutritionProfile !== p.nutritionProfile) syncGame();
+			}),
+			useGameStore.subscribe((s, p) => {
+				if (s.players !== p.players) syncGame();
+			}),
+			useCalmStore.subscribe((s, p) => {
+				if (s.sittings !== p.sittings) syncGame();
+			}),
+		];
 		const unsubHabits = useHabitStore.subscribe((s, p) => {
 			if (s.habits !== p.habits || s.logs !== p.logs || s.userId !== p.userId || s.hasLoaded !== p.hasLoaded) {
 				syncHabits();
@@ -233,6 +288,8 @@ export function useWidgetSync(theme: Theme): void {
 		return () => {
 			syncHabits.cancel();
 			syncFinance.cancel();
+			syncGame.cancel();
+			for (const off of unsubGame) off();
 			unsubHabits();
 			unsubFinance();
 			unsubCategories();

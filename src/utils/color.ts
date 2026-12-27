@@ -26,3 +26,6 @@ export function readableOn(background: string): string {
 	const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
 	return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.06 ? "#FFFFFF" : "#0B0F14";
 }
+
+/** Words on a filled colour: white, or a deep shade of the colour itself. */
+export const inkOn = (color: string) => (readableOn(color) === "#FFFFFF" ? "#FFFFFF" : mix(color, "#000000", 0.8));

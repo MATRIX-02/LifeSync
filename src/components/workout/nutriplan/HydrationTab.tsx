@@ -1,3 +1,5 @@
+import { useIsBloom } from "@/src/context/gameStore";
+import { useOpenStyles } from "@/src/components/bloom/open";
 import { Alert } from "@/src/components/CustomAlert";
 import { Theme, useColors } from "@/src/context/themeContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -43,6 +45,8 @@ interface Props {
 	onOpenGoal: () => void;
 	onOpenReminders: () => void;
 	onOpenCustom: () => void;
+	/** Shown between the buttons and the week. */
+	children?: React.ReactNode;
 }
 
 const formatMl = (ml: number) => ml.toLocaleString();
@@ -64,9 +68,15 @@ export function HydrationTab({
 	onOpenGoal,
 	onOpenReminders,
 	onOpenCustom,
+	children,
 }: Props) {
 	const theme = useColors();
-	const styles = useMemo(() => createStyles(theme), [theme]);
+	const bloom = useIsBloom();
+	const styles = useOpenStyles(
+		useMemo(() => createStyles(theme), [theme]),
+		theme,
+		{ open: ["card", "reminderPill"] },
+	);
 	const progress = goalMl > 0 ? Math.min(1, todayMl / goalMl) : 0;
 	const remaining = Math.max(0, goalMl - todayMl);
 	const glassesLeft = Math.ceil(remaining / GLASS_ML);
@@ -130,7 +140,7 @@ export function HydrationTab({
 	return (
 		<ScrollView
 			showsVerticalScrollIndicator={false}
-			contentContainerStyle={styles.container}
+			contentContainerStyle={[styles.container, bloom && { paddingHorizontal: 4 }]}
 		>
 			{/* Reminder status: one pill, opens the reminder sheet. */}
 			<TouchableOpacity style={styles.reminderPill} onPress={onOpenReminders}>
@@ -221,6 +231,8 @@ export function HydrationTab({
 					</TouchableOpacity>
 				</View>
 			)}
+
+			{children}
 
 			{/* Last 7 days. */}
 			<View style={styles.card}>

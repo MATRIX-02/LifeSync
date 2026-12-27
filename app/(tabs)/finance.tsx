@@ -13,8 +13,13 @@ import { Theme, useColors, useTheme } from "@/src/context/themeContext";
 import { useTabPersistence } from "@/src/hooks/useNavigationPersistence";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
+import { useModuleRedirect } from "@/src/hooks/useModuleRedirect";
+import { useIsFocused } from "@react-navigation/native";
+import { PageHeader, Sections } from "@/src/components/bloom/world/World";
+import { useGoHome } from "@/src/context/bloomUiStore";
 import React, { useEffect, useState } from "react";
 import {
+	BackHandler,
 	Animated,
 	Dimensions,
 	Image,
@@ -28,7 +33,7 @@ import {
 // Import Finance Components
 
 import AccountManager from "@/src/components/finance/AccountManager";
-import BudgetManager from "@/src/components/finance/BudgetManager";
+import BudgetManager, { type BudgetTab } from "@/src/components/finance/BudgetManager";
 import DetectedTransactions from "@/src/components/finance/DetectedTransactions";
 import FinanceAIInsights from "@/src/components/finance/FinanceAIInsights";
 import FinanceAnalytics from "@/src/components/finance/FinanceAnalytics";
@@ -55,6 +60,7 @@ export default function FinanceScreen() {
 	const theme = useColors();
 	const { profile: authProfile, user } = useAuthStore();
 	const bloom = useIsBloom();
+	const focused = useIsFocused();
 	const {
 		currency,
 		accounts,
@@ -64,15 +70,13 @@ export default function FinanceScreen() {
 		budgets,
 		savingsGoals,
 	} = useFinanceStore();
-	const { isModuleEnabled, getFirstEnabledModule, _hasHydrated } =
-		useModuleStore();
+	const { isModuleEnabled, _hasHydrated } = useModuleStore();
 
 	// Subscription checks for finance limits
 	const subscriptionCheck = useSubscriptionCheck();
 
 	// Check if module is disabled
 	const isFinanceEnabled = isModuleEnabled("finance");
-	const firstEnabledModule = getFirstEnabledModule();
 
 	const styles = createStyles(theme);
 
@@ -80,7 +84,12 @@ export default function FinanceScreen() {
 	const [activeTab, setActiveTab, tabLoaded] = useTabPersistence<FinanceTab>(
 		"finance",
 		"dashboard",
+		!bloom,
 	);
+	/** Bloom: the page open inside Plan. */
+	const [planPart, setPlanPart] = useState<BudgetTab>("budgets");
+	useEffect(() => setPlanPart("budgets"), [activeTab]);
+	useGoHome("/finance", () => setActiveTab("dashboard"));
 	const [drawerOpen, setDrawerOpen] = useState(false);
 	const [drawerAnim] = useState(new Animated.Value(-width * 0.8));
 	const [showAccountManager, setShowAccountManager] = useState(false);
@@ -88,22 +97,24 @@ export default function FinanceScreen() {
 	const userName =
 		authProfile?.full_name || user?.email?.split("@")[0] || "User";
 
-	// Redirect if module is disabled - MUST be a hook, cannot be conditional
-	useEffect(() => {
-		// Only redirect after store has hydrated to avoid false redirects
-		if (_hasHydrated && !isFinanceEnabled) {
-			if (firstEnabledModule === "habits") {
-				router.replace("/(tabs)");
-			} else if (firstEnabledModule === "workout") {
-				router.replace("/(tabs)/workout");
-			}
-		}
-	}, [isFinanceEnabled, firstEnabledModule, router, _hasHydrated]);
+	// A hook, so it has to run before the early returns below.
+	useModuleRedirect("finance");
 
 	// Animate drawer
 	useEffect(() => {
 		springDrawer(drawerAnim, drawerOpen, width * 0.8);
 	}, [drawerOpen]);
+
+	// Back from a page inside Money Hub goes up one level before leaving.
+	useEffect(() => {
+		if (!bloom || activeTab === "dashboard" || !focused) return;
+		const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+			if (activeTab === "budgets" && planPart !== "budgets") setPlanPart("budgets");
+			else setActiveTab("dashboard");
+			return true;
+		});
+		return () => sub.remove();
+	}, [bloom, activeTab, planPart, focused]);
 
 	// Show nothing while store is hydrating or tab state is loading
 	if (!_hasHydrated || !tabLoaded) {
@@ -146,6 +157,25 @@ export default function FinanceScreen() {
 
 	const openDrawer = () => setDrawerOpen(true);
 
+	const detected = (
+		<DetectedTransactions theme={theme} currency={currency} hasAccounts={accounts.length > 0} />
+	);
+	// Bloom keeps three sections in reach; the rest open from inside them.
+	const main = activeTab === "transactions" || activeTab === "budgets" ? activeTab : "dashboard";
+	const bloomNav = (color: string) => (
+		<Sections
+			items={[
+				{ key: "dashboard", label: "Now" },
+				{ key: "transactions", label: "Activity" },
+				{ key: "budgets", label: "Plan" },
+			]}
+			active={main}
+			onChange={(key) => setActiveTab(key as FinanceTab)}
+			color={color}
+			accent={theme.primary}
+		/>
+	);
+
 	const renderContent = () => {
 		if (showAccountManager) {
 			return (
@@ -167,6 +197,9 @@ export default function FinanceScreen() {
 						currency={currency}
 						onOpenDrawer={openDrawer}
 						subscriptionCheck={subscriptionCheck}
+						nav={bloom ? bloomNav("#FFFFFF") : undefined}
+						notice={bloom ? detected : undefined}
+						onNavigate={setActiveTab}
 					/>
 				);
 			case "transactions":
@@ -188,6 +221,8 @@ export default function FinanceScreen() {
 						subscriptionCheck={subscriptionCheck}
 						currentBudgetCount={budgets.length}
 						currentGoalCount={savingsGoals.length}
+						part={planPart}
+						onPart={setPlanPart}
 					/>
 				);
 			case "split":
@@ -227,6 +262,25 @@ export default function FinanceScreen() {
 				);
 		}
 	};
+
+	if (bloom) {
+		const inPlan = activeTab === "budgets" && planPart !== "budgets";
+		const pushed = inPlan
+			? { savings: "Savings goals", bills: "Bills", debts: "Owed and owing" }[planPart as "savings" | "bills" | "debts"]
+			: { split: "Split", analytics: "Reports", insights: "Money coach" }[activeTab as string];
+		return (
+			<View style={styles.container}>
+				{activeTab !== "dashboard" && (
+					<PageHeader
+						title={pushed ?? (activeTab === "budgets" ? "Plan" : "Activity")}
+						onBack={inPlan ? () => setPlanPart("budgets") : pushed ? () => setActiveTab("dashboard") : undefined}
+						nav={pushed ? undefined : bloomNav(theme.text)}
+					/>
+				)}
+				<View style={{ flex: 1 }}>{renderContent()}</View>
+			</View>
+		);
+	}
 
 	return (
 		<View style={styles.container}>

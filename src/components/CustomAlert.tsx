@@ -1,4 +1,5 @@
 import { easeOut, springs } from "@/src/utils/motion";
+import { useIsBloom } from "@/src/context/gameStore";
 import { useColors } from "@/src/context/themeContext";
 import { Ionicons } from "@expo/vector-icons";
 import React, { createContext, useCallback, useContext, useState } from "react";
@@ -11,6 +12,7 @@ import {
 	TouchableOpacity,
 	View,
 } from "react-native";
+import { BloomAlert } from "./bloom/BloomAlert";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -111,6 +113,7 @@ export const AlertProvider: React.FC<{ children: React.ReactNode }> = ({
 	const [fadeAnim] = useState(new Animated.Value(0));
 	const [scaleAnim] = useState(new Animated.Value(0.95));
 	const theme = useColors();
+	const bloom = useIsBloom();
 
 	const showAlert = useCallback(
 		(alertConfig: AlertConfig) => {
@@ -218,7 +221,7 @@ export const AlertProvider: React.FC<{ children: React.ReactNode }> = ({
 	const iconConfig = config ? getIconConfig(config.type) : getIconConfig();
 
 	// Default buttons if none provided
-	const buttons = config?.buttons || [{ text: "OK", style: "default" }];
+	const buttons: AlertButton[] = config?.buttons || [{ text: "OK", style: "default" }];
 
 	return (
 		<AlertContext.Provider value={{ showAlert, hideAlert }}>
@@ -231,6 +234,11 @@ export const AlertProvider: React.FC<{ children: React.ReactNode }> = ({
 				statusBarTranslucent
 			>
 				<Animated.View style={[styles.overlay, { opacity: fadeAnim }]}>
+					{bloom ? (
+						<Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+							<BloomAlert config={config} buttons={buttons} onPress={handleButtonPress} />
+						</Animated.View>
+					) : (
 					<Animated.View
 						style={[
 							styles.alertContainer,
@@ -299,6 +307,7 @@ export const AlertProvider: React.FC<{ children: React.ReactNode }> = ({
 							})}
 						</View>
 					</Animated.View>
+					)}
 				</Animated.View>
 			</Modal>
 		</AlertContext.Provider>

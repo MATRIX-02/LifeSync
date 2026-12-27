@@ -882,6 +882,10 @@ export default function SettingsScreen() {
 								enabled={moduleStore.isModuleEnabled(module)}
 								theme={theme}
 								onToggle={(enabled) => {
+									if (!enabled && moduleStore.enabledModules.length === 1) {
+										Alert.alert("Keep one module on", "LifeSync needs at least one to show. Turn another one on first.");
+										return;
+									}
 									void moduleStore.toggleModule(module, enabled);
 								}}
 								onMove={moveModule}

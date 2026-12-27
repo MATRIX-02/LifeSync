@@ -3,8 +3,11 @@
 import { Alert } from "@/src/components/CustomAlert";
 import { Theme } from "@/src/context/themeContext";
 import { useWorkoutStore } from "@/src/context/workoutStoreDB";
+import { playWorkoutMoment } from "@/src/components/bloom/moments/workoutMoment";
+import { useIsBloom } from "@/src/context/gameStore";
 import {
 	EXERCISE_DATABASE,
+	matchesExercise,
 	getExerciseById,
 	getExercisesByMuscle,
 	MUSCLE_GROUP_INFO,
@@ -16,7 +19,7 @@ import {
 	WorkoutSet,
 } from "@/src/types/workout";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import React, { useEffect, useRef, useState } from "react";
+import React, { MutableRefObject, useEffect, useRef, useState } from "react";
 import {
 	FlatList,
 	Modal,
@@ -28,6 +31,7 @@ import {
 	View,
 } from "react-native";
 import ExerciseDetailSheet from "./ExerciseDetailSheet";
+import { BloomWorkout } from "../bloom/train/BloomWorkout";
 import { NotificationService } from "@/src/services/notificationService";
 import SetFieldInput from "./SetFieldInput";
 import {
@@ -49,6 +53,8 @@ import { createStyles } from "./ActiveWorkoutScreen.styles";
 interface ActiveWorkoutScreenProps {
 	theme: Theme;
 	onClose: () => void;
+	/** Bloom: filled with what Android's back button does here. */
+	backRef?: MutableRefObject<(() => void) | null>;
 }
 
 type SetType = "normal" | "warmup" | "dropset" | "superset";
@@ -56,6 +62,7 @@ type SetType = "normal" | "warmup" | "dropset" | "superset";
 export default function ActiveWorkoutScreen({
 	theme,
 	onClose,
+	backRef,
 }: ActiveWorkoutScreenProps) {
 	const {
 		currentSession,
@@ -68,6 +75,7 @@ export default function ActiveWorkoutScreen({
 		finishWorkout,
 		cancelWorkout,
 	} = useWorkoutStore();
+	const bloom = useIsBloom();
 
 	const [elapsedTime, setElapsedTime] = useState(0);
 	const [restTimer, setRestTimer] = useState<number | null>(null);
@@ -235,12 +243,19 @@ export default function ActiveWorkoutScreen({
 			Alert.alert("Error", "Please select at least one target muscle");
 			return;
 		}
+		addCustomExercise(customExerciseName.trim(), customExerciseMuscles);
+		setCustomExerciseName("");
+		setCustomExerciseMuscles([]);
+		setShowCustomExerciseModal(false);
+		setShowExerciseModal(false);
+	};
 
+	const addCustomExercise = (name: string, muscles: MuscleGroup[]) => {
 		const newExercise: WorkoutExercise = {
 			id: `custom_ex_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
 			exerciseId: `custom_${Date.now()}`,
-			exerciseName: customExerciseName.trim(),
-			targetMuscles: customExerciseMuscles,
+			exerciseName: name,
+			targetMuscles: muscles,
 			sets: [
 				{
 					id: `set_1`,
@@ -257,10 +272,6 @@ export default function ActiveWorkoutScreen({
 			order: currentSession?.exercises.length || 0,
 		};
 		addExerciseToSession(newExercise);
-		setCustomExerciseName("");
-		setCustomExerciseMuscles([]);
-		setShowCustomExerciseModal(false);
-		setShowExerciseModal(false);
 	};
 
 	const toggleCustomMuscle = (muscle: MuscleGroup) => {
@@ -376,10 +387,19 @@ export default function ActiveWorkoutScreen({
 		updateSetInSession(exerciseId, setId, updates);
 	};
 
-	const handleFinishWorkout = () => {
-		finishWorkout(workoutNotes, workoutMood, workoutEnergy);
+	const handleFinishWorkout = async (
+		notes = workoutNotes,
+		mood = workoutMood,
+		energy = workoutEnergy,
+	) => {
+		const finished = currentSession;
 		setShowFinishModal(false);
+		await finishWorkout(notes, mood, energy);
 		onClose();
+		// The session only leaves the store once it is saved.
+		if (bloom && finished && !useWorkoutStore.getState().currentSession) {
+			playWorkoutMoment(finished.id);
+		}
 	};
 
 	const handleCancelWorkout = () => {
@@ -450,13 +470,7 @@ export default function ActiveWorkoutScreen({
 			: getExercisesByMuscle(selectedMuscle);
 
 	const searchedExercises = searchQuery
-		? filteredExercises.filter(
-				(e) =>
-					e.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-					e.targetMuscles.some((m: MuscleGroup) =>
-						m.toLowerCase().includes(searchQuery.toLowerCase()),
-					),
-			)
+		? filteredExercises.filter((e) => matchesExercise(e, searchQuery))
 		: filteredExercises;
 
 	if (!currentSession) {
@@ -464,6 +478,61 @@ export default function ActiveWorkoutScreen({
 			<View style={styles.container}>
 				<Text style={styles.errorText}>No active workout session</Text>
 			</View>
+		);
+	}
+
+	if (bloom) {
+		return (
+			<>
+				<BloomWorkout
+					session={currentSession}
+					elapsed={formatTime(elapsedTime)}
+					rest={isRestTimerRunning ? restTimer : null}
+					onRest={startRestTimer}
+					onSkipRest={stopRestTimer}
+					clock={
+						stopwatch && {
+							exerciseId: stopwatch.exerciseId,
+							setId: stopwatch.setId,
+							text:
+								stopwatchRemaining === null
+									? formatDuration(stopwatchSeconds)
+									: stopwatchRemaining > 0
+										? formatDuration(stopwatchRemaining)
+										: `+${formatDuration(-stopwatchRemaining)}`,
+							over: stopwatchRemaining !== null && stopwatchRemaining <= 0,
+						}
+					}
+					onClock={toggleStopwatch}
+					onUpdate={handleUpdateSet}
+					onType={handleSetTypeChange}
+					onCheck={handleSetComplete}
+					onAddSet={addSetToExercise}
+					onRemoveSet={removeSetFromExercise}
+					onMove={reorderExercisesInSession}
+					onRemove={removeExerciseFromSession}
+					onAdd={handleAddExercise}
+					onCreate={addCustomExercise}
+					onInfo={setInfoExercise}
+					totals={{
+						sets: getCompletedSets(),
+						volume: getTotalVolume(),
+						distance: sumCompleted("distance"),
+						duration: sumCompleted("duration"),
+					}}
+					onFinish={handleFinishWorkout}
+					onLeave={() => {
+						cancelWorkout();
+						onClose();
+					}}
+					backRef={backRef}
+				/>
+				<ExerciseDetailSheet
+					exercise={infoExercise}
+					theme={theme}
+					onClose={() => setInfoExercise(null)}
+				/>
+			</>
 		);
 	}
 
@@ -1192,7 +1261,7 @@ export default function ActiveWorkoutScreen({
 						{/* Finish Button */}
 						<TouchableOpacity
 							style={styles.finishWorkoutButton}
-							onPress={handleFinishWorkout}
+							onPress={() => handleFinishWorkout()}
 						>
 							<Text style={styles.finishWorkoutButtonText}>
 								Complete Workout

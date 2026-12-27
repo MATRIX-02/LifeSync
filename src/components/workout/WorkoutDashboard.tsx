@@ -3,12 +3,15 @@
 import { Alert } from "@/src/components/CustomAlert";
 import { LoadingState } from "@/src/components/LoadingState";
 import { SubscriptionCheckResult } from "@/src/components/PremiumFeatureGate";
+import { BloomTrain } from "@/src/components/bloom/train/BloomTrain";
 import { useAuthStore } from "@/src/context/authStore";
+import { useIsBloom } from "@/src/context/gameStore";
 import { Theme } from "@/src/context/themeContext";
 import { useWorkoutStore } from "@/src/context/workoutStoreDB";
 import { CustomExercise } from "@/src/context/workoutStoreDB/types";
 import {
 	EXERCISE_DATABASE,
+	matchesExercise,
 	MUSCLE_GROUP_INFO,
 } from "@/src/data/exerciseDatabase";
 import { useModuleRefresh } from "@/src/hooks/useModuleRefresh";
@@ -31,6 +34,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import ExerciseDetailSheet from "./ExerciseDetailSheet";
+import { ExercisePicker } from "../bloom/train/ExercisePicker";
+import { RestSheet, WeightSheet } from "../bloom/train/KitSheets";
 import { createStyles } from "./WorkoutDashboard.styles";
 
 const { width } = Dimensions.get("window");
@@ -42,6 +47,8 @@ interface WorkoutDashboardProps {
 		tab: "dashboard" | "statistics" | "plans" | "history",
 	) => void;
 	subscriptionCheck?: SubscriptionCheckResult;
+	/** Bloom: the module's sections, shown on the picture. */
+	nav?: React.ReactNode;
 }
 
 export default function WorkoutDashboard({
@@ -49,6 +56,7 @@ export default function WorkoutDashboard({
 	onStartWorkout,
 	onNavigateToTab,
 	subscriptionCheck,
+	nav,
 }: WorkoutDashboardProps) {
 	const router = useRouter();
 	const { profile } = useAuthStore();
@@ -124,6 +132,18 @@ export default function WorkoutDashboard({
 	const recentWorkouts = getRecentWorkouts(3);
 	const activePlan = getActivePlan();
 	const styles = createStyles(theme);
+	const bloom = useIsBloom();
+	// Bloom leads with one workout: the active plan, else the plan set for
+	// today, else the first one.
+	const weekday = new Date().getDay();
+	const nextPlan =
+		activePlan ??
+		workoutPlans.find((p) =>
+			(p.schedule as (number | { day: number })[] | undefined)?.some(
+				(d) => (typeof d === "number" ? d : d.day) === weekday,
+			),
+		) ??
+		workoutPlans[0];
 	const { refreshing, onRefresh } = useModuleRefresh("workout");
 
 	// (2) Show this week against the user's own weekly target when they have one.
@@ -209,7 +229,12 @@ export default function WorkoutDashboard({
 		if (!isRestRunning || restRemaining === null || restRemaining <= 0) {
 			if (restRemaining === 0) {
 				setIsRestRunning(false);
-				Alert.alert("Rest Complete! 💪", "Time to get back to work!");
+				if (bloom) {
+					setRestRemaining(null);
+					Alert.alert("Rest's over", "Back to it.");
+				} else {
+					Alert.alert("Rest Complete! 💪", "Time to get back to work!");
+				}
 			}
 			return;
 		}
@@ -255,12 +280,7 @@ export default function WorkoutDashboard({
 		}
 
 		if (exerciseSearch.trim()) {
-			const query = exerciseSearch.toLowerCase();
-			exercises = exercises.filter(
-				(ex) =>
-					ex.name.toLowerCase().includes(query) ||
-					ex.primaryMuscles.some((m) => m.toLowerCase().includes(query)),
-			);
+			exercises = exercises.filter((ex) => matchesExercise(ex, exerciseSearch.trim()));
 		}
 		return exercises;
 	}, [selectedMuscle, selectedCategory, exerciseSearch, customExercises]);
@@ -275,11 +295,29 @@ export default function WorkoutDashboard({
 		logBodyWeight(weight, weightUnit);
 		setNewWeight("");
 		setShowWeightLogger(false);
+		// Bloom shows the new entry in the sheet instead.
+		if (bloom) return setShowWeightLogger(true);
 		Alert.alert(
 			"Weight Logged! 📊",
 			`${weight} ${weightUnit} has been recorded.`,
 		);
 	};
+
+	/** Bloom asks for a name and muscles; the rest gets sensible defaults. */
+	const createOwn = (name: string, muscles: MuscleGroup[]) =>
+		addCustomExercise({
+			id: generateUUID(),
+			name,
+			category: "strength",
+			primaryMuscles: muscles,
+			secondaryMuscles: [],
+			targetMuscles: muscles,
+			equipment: [],
+			difficulty: "intermediate",
+			description: "Custom exercise",
+			instructions: [],
+			isCustom: true,
+		} as Exercise);
 
 	const handleCreateExercise = () => {
 		if (!customExerciseName.trim()) {
@@ -339,274 +377,9 @@ export default function WorkoutDashboard({
 		return <LoadingState label="Loading your workouts…" />;
 	}
 
-	return (
-		<ScrollView
-			style={styles.container}
-			showsVerticalScrollIndicator={false}
-			refreshControl={
-				<RefreshControl
-					refreshing={refreshing}
-					onRefresh={onRefresh}
-					tintColor={theme.primary}
-					colors={[theme.primary]}
-				/>
-			}
-		>
-			{/* Greeting */}
-			<View style={styles.greetingSection}>
-				<Text style={styles.greeting}>
-					Hello, {profile?.full_name?.split(" ")[0] || "Athlete"}! 💪
-				</Text>
-				<Text style={styles.subGreeting}>
-					{currentSession
-						? "You have an active workout!"
-						: "Ready to crush your goals today?"}
-				</Text>
-			</View>
-
-			{/* Quick Stats */}
-			<View style={styles.statsGrid}>
-				{quickStats.map((stat, index) => (
-					<View key={index} style={styles.statCard}>
-						<View
-							style={[styles.statIcon, { backgroundColor: stat.color + "20" }]}
-						>
-							<Ionicons name={stat.icon as any} size={18} color={stat.color} />
-						</View>
-						<Text
-							style={styles.statValue}
-							numberOfLines={1}
-							adjustsFontSizeToFit
-						>
-							{stat.value}
-						</Text>
-						<Text
-							style={styles.statLabel}
-							numberOfLines={2}
-							adjustsFontSizeToFit
-						>
-							{stat.label}
-						</Text>
-					</View>
-				))}
-			</View>
-
-			{/* Active Workout Banner */}
-			{currentSession && (
-				<TouchableOpacity
-					style={styles.activeWorkoutBanner}
-					onPress={onStartWorkout}
-				>
-					<View style={styles.activePulse} />
-					<View style={styles.activeWorkoutContent}>
-						<Text style={styles.activeWorkoutTitle}>Workout In Progress</Text>
-						<Text style={styles.activeWorkoutSubtitle}>
-							{currentSession.name} • {currentSession.exercises.length}{" "}
-							exercises
-						</Text>
-					</View>
-					<Ionicons name="chevron-forward" size={24} color="#FFFFFF" />
-				</TouchableOpacity>
-			)}
-
-			{/* Quick Start Section */}
-			<View style={styles.section}>
-				<Text style={styles.sectionTitle}>Quick Start</Text>
-				<View style={styles.quickStartGrid}>
-					<TouchableOpacity
-						style={[styles.quickStartCard, { backgroundColor: theme.success }]}
-						onPress={handleQuickWorkout}
-					>
-						<Ionicons name="flash" size={32} color="#FFFFFF" />
-						<Text style={styles.quickStartText}>Quick Workout</Text>
-					</TouchableOpacity>
-
-					<TouchableOpacity
-						style={[styles.quickStartCard, { backgroundColor: theme.primary }]}
-						onPress={handleBrowseExercises}
-					>
-						<Ionicons name="search" size={32} color="#FFFFFF" />
-						<Text style={styles.quickStartText}>Browse Exercises</Text>
-					</TouchableOpacity>
-
-					<TouchableOpacity
-						style={[styles.quickStartCard, { backgroundColor: theme.warning }]}
-						onPress={handleRestTimer}
-					>
-						<Ionicons name="stopwatch" size={32} color="#FFFFFF" />
-						<Text style={styles.quickStartText}>Rest Timer</Text>
-					</TouchableOpacity>
-
-					<TouchableOpacity
-						style={[styles.quickStartCard, { backgroundColor: theme.accent }]}
-						onPress={handleLogWeight}
-					>
-						<Ionicons name="body" size={32} color="#FFFFFF" />
-						<Text style={styles.quickStartText}>Log Weight</Text>
-					</TouchableOpacity>
-				</View>
-			</View>
-
-			{/* Active Plan */}
-			{activePlan && (
-				<View style={styles.section}>
-					<Text style={styles.sectionTitle}>Active Plan</Text>
-					<TouchableOpacity style={styles.activePlanCard}>
-						<View
-							style={[
-								styles.planIcon,
-								{ backgroundColor: activePlan.color + "20" },
-							]}
-						>
-							<Ionicons
-								name={activePlan.icon as any}
-								size={24}
-								color={activePlan.color}
-							/>
-						</View>
-						<View style={styles.planContent}>
-							<Text style={styles.planName}>{activePlan.name}</Text>
-							<Text style={styles.planMeta}>
-								{activePlan.exercises.length} exercises •{" "}
-								{activePlan.estimatedDuration} min
-							</Text>
-						</View>
-						<TouchableOpacity
-							style={styles.startPlanButton}
-							onPress={() => handleStartWorkout(activePlan.id, activePlan.name)}
-						>
-							<Ionicons name="play" size={20} color="#FFFFFF" />
-						</TouchableOpacity>
-					</TouchableOpacity>
-				</View>
-			)}
-
-			{/* My Workout Plans */}
-			<View style={styles.section}>
-				<View style={styles.sectionHeader}>
-					<Text style={styles.sectionTitle}>My Workout Plans</Text>
-					<TouchableOpacity onPress={handleSeeAllPlans}>
-						<Text style={styles.seeAll}>See All</Text>
-					</TouchableOpacity>
-				</View>
-
-				{workoutPlans.length === 0 ? (
-					<TouchableOpacity
-						style={styles.emptyCard}
-						onPress={handleSeeAllPlans}
-					>
-						<Ionicons
-							name="add-circle-outline"
-							size={40}
-							color={theme.textMuted}
-						/>
-						<Text style={styles.emptyText}>Create Your First Plan</Text>
-						<Text style={styles.emptySubtext}>
-							Design custom workout routines
-						</Text>
-					</TouchableOpacity>
-				) : (
-					<ScrollView
-						horizontal
-						showsHorizontalScrollIndicator={false}
-						style={styles.plansScroll}
-					>
-						{workoutPlans.slice(0, 5).map((plan) => (
-							<TouchableOpacity
-								key={plan.id}
-								style={[styles.planCard, { borderLeftColor: plan.color }]}
-								onPress={() => handleStartWorkout(plan.id, plan.name)}
-							>
-								<View style={styles.planCardHeader}>
-									<View
-										style={[
-											styles.planCardIcon,
-											{ backgroundColor: plan.color + "20" },
-										]}
-									>
-										<Ionicons
-											name={plan.icon as any}
-											size={18}
-											color={plan.color}
-										/>
-									</View>
-									<Text style={styles.planCardDuration}>
-										{plan.estimatedDuration}m
-									</Text>
-								</View>
-								<Text style={styles.planCardName} numberOfLines={1}>
-									{plan.name}
-								</Text>
-								<Text style={styles.planCardExercises}>
-									{plan.exercises.length} exercises
-								</Text>
-							</TouchableOpacity>
-						))}
-					</ScrollView>
-				)}
-			</View>
-
-			{/* Recent Activity */}
-			<View style={styles.section}>
-				<View style={styles.sectionHeader}>
-					<Text style={styles.sectionTitle}>Recent Activity</Text>
-					<TouchableOpacity onPress={handleSeeAllHistory}>
-						<Text style={styles.seeAll}>View All</Text>
-					</TouchableOpacity>
-				</View>
-
-				{recentWorkouts.length === 0 ? (
-					<View style={styles.emptyRecentCard}>
-						<Ionicons
-							name="barbell-outline"
-							size={32}
-							color={theme.textMuted}
-						/>
-						<Text style={styles.emptyRecentText}>No workouts yet</Text>
-						<Text style={styles.emptyRecentSubtext}>
-							Start a workout to see your history
-						</Text>
-					</View>
-				) : (
-					recentWorkouts.map((workout) => (
-						<TouchableOpacity key={workout.id} style={styles.recentCard}>
-							<View style={styles.recentIcon}>
-								<Ionicons name="barbell" size={20} color={theme.primary} />
-							</View>
-							<View style={styles.recentContent}>
-								<Text style={styles.recentName}>{workout.name}</Text>
-								<Text style={styles.recentMeta}>
-									{new Date(workout.date).toLocaleDateString()} •{" "}
-									{workout.duration} min • {workout.exercises.length} exercises
-								</Text>
-							</View>
-							<View style={styles.recentVolume}>
-								<Text style={styles.recentVolumeValue}>
-									{Math.round(workout.totalVolume / 1000)}k
-								</Text>
-								<Text style={styles.recentVolumeLabel}>
-									{fitnessProfile?.weightUnit || "kg"}
-								</Text>
-							</View>
-						</TouchableOpacity>
-					))
-				)}
-			</View>
-
-			{/* Motivational Tips */}
-			<View style={styles.tipCard}>
-				<Ionicons name="bulb" size={24} color={theme.warning} />
-				<View style={styles.tipContent}>
-					<Text style={styles.tipTitle}>Pro Tip</Text>
-					<Text style={styles.tipText}>
-						Progressive overload is key! Try to increase weight or reps each
-						week for consistent gains.
-					</Text>
-				</View>
-			</View>
-
-			<View style={{ height: 40 }} />
-
+	// Every sheet the Classic dashboard can open.
+	const sheets = (
+		<>
 			{/* Exercise Browser Modal */}
 			<Modal
 				visible={showExerciseBrowser}
@@ -1352,6 +1125,328 @@ export default function WorkoutDashboard({
 					</View>
 				</SafeAreaView>
 			</Modal>
+		</>
+	);
+
+	if (bloom) {
+		return (
+			<>
+				<BloomTrain
+					nav={nav}
+					next={nextPlan}
+					onStart={(plan) => (plan ? handleStartWorkout(plan.id, plan.name) : handleQuickWorkout())}
+					onResume={() => onStartWorkout?.()}
+					onPlans={handleSeeAllPlans}
+					onHistory={handleSeeAllHistory}
+					onProgress={() => onNavigateToTab?.("statistics")}
+					onExercises={handleBrowseExercises}
+					onRest={handleRestTimer}
+					onWeight={handleLogWeight}
+					refreshing={refreshing}
+					onRefresh={onRefresh}
+				/>
+				<ExercisePicker
+					visible={showExerciseBrowser}
+					title="Exercises"
+					onClose={() => setShowExerciseBrowser(false)}
+					onPick={setDetailExercise}
+					onCreate={createOwn}
+				/>
+				<ExerciseDetailSheet exercise={detailExercise} theme={theme} onClose={() => setDetailExercise(null)} />
+				<RestSheet
+					visible={showRestTimer}
+					time={restTime}
+					left={restRemaining}
+					onTime={setRestTime}
+					onStart={startRestTimer}
+					onStop={stopRestTimer}
+					onClose={() => {
+						stopRestTimer();
+						setShowRestTimer(false);
+					}}
+				/>
+				<WeightSheet
+					visible={showWeightLogger}
+					value={newWeight}
+					unit={weightUnit}
+					recent={recentWeights}
+					onValue={setNewWeight}
+					onUnit={setWeightUnit}
+					onSave={handleSaveWeight}
+					onClose={() => setShowWeightLogger(false)}
+				/>
+			</>
+		);
+	}
+
+	return (
+		<ScrollView
+			style={styles.container}
+			showsVerticalScrollIndicator={false}
+			refreshControl={
+				<RefreshControl
+					refreshing={refreshing}
+					onRefresh={onRefresh}
+					tintColor={theme.primary}
+					colors={[theme.primary]}
+				/>
+			}
+		>
+			<View style={styles.greetingSection}>
+				<Text style={styles.greeting}>
+					Hello, {profile?.full_name?.split(" ")[0] || "Athlete"}! 💪
+				</Text>
+				<Text style={styles.subGreeting}>
+					{currentSession
+						? "You have an active workout!"
+						: "Ready to crush your goals today?"}
+				</Text>
+			</View>
+
+			{/* Quick Stats */}
+			<View style={styles.statsGrid}>
+				{quickStats.map((stat, index) => (
+					<View key={index} style={styles.statCard}>
+						<View
+							style={[styles.statIcon, { backgroundColor: stat.color + "20" }]}
+						>
+							<Ionicons name={stat.icon as any} size={18} color={stat.color} />
+						</View>
+						<Text
+							style={styles.statValue}
+							numberOfLines={1}
+							adjustsFontSizeToFit
+						>
+							{stat.value}
+						</Text>
+						<Text
+							style={styles.statLabel}
+							numberOfLines={2}
+							adjustsFontSizeToFit
+						>
+							{stat.label}
+						</Text>
+					</View>
+				))}
+			</View>
+
+			{/* Active Workout Banner */}
+			{currentSession && (
+				<TouchableOpacity
+					style={styles.activeWorkoutBanner}
+					onPress={onStartWorkout}
+				>
+					<View style={styles.activePulse} />
+					<View style={styles.activeWorkoutContent}>
+						<Text style={styles.activeWorkoutTitle}>Workout In Progress</Text>
+						<Text style={styles.activeWorkoutSubtitle}>
+							{currentSession.name} • {currentSession.exercises.length}{" "}
+							exercises
+						</Text>
+					</View>
+					<Ionicons name="chevron-forward" size={24} color="#FFFFFF" />
+				</TouchableOpacity>
+			)}
+
+			{/* Quick Start Section */}
+			<View style={styles.section}>
+				<Text style={styles.sectionTitle}>Quick Start</Text>
+				<View style={styles.quickStartGrid}>
+					<TouchableOpacity
+						style={[styles.quickStartCard, { backgroundColor: theme.success }]}
+						onPress={handleQuickWorkout}
+					>
+						<Ionicons name="flash" size={32} color="#FFFFFF" />
+						<Text style={styles.quickStartText}>Quick Workout</Text>
+					</TouchableOpacity>
+
+					<TouchableOpacity
+						style={[styles.quickStartCard, { backgroundColor: theme.primary }]}
+						onPress={handleBrowseExercises}
+					>
+						<Ionicons name="search" size={32} color="#FFFFFF" />
+						<Text style={styles.quickStartText}>Browse Exercises</Text>
+					</TouchableOpacity>
+
+					<TouchableOpacity
+						style={[styles.quickStartCard, { backgroundColor: theme.warning }]}
+						onPress={handleRestTimer}
+					>
+						<Ionicons name="stopwatch" size={32} color="#FFFFFF" />
+						<Text style={styles.quickStartText}>Rest Timer</Text>
+					</TouchableOpacity>
+
+					<TouchableOpacity
+						style={[styles.quickStartCard, { backgroundColor: theme.accent }]}
+						onPress={handleLogWeight}
+					>
+						<Ionicons name="body" size={32} color="#FFFFFF" />
+						<Text style={styles.quickStartText}>Log Weight</Text>
+					</TouchableOpacity>
+				</View>
+			</View>
+
+			{/* Active Plan */}
+			{activePlan && (
+				<View style={styles.section}>
+					<Text style={styles.sectionTitle}>Active Plan</Text>
+					<TouchableOpacity style={styles.activePlanCard}>
+						<View
+							style={[
+								styles.planIcon,
+								{ backgroundColor: activePlan.color + "20" },
+							]}
+						>
+							<Ionicons
+								name={activePlan.icon as any}
+								size={24}
+								color={activePlan.color}
+							/>
+						</View>
+						<View style={styles.planContent}>
+							<Text style={styles.planName}>{activePlan.name}</Text>
+							<Text style={styles.planMeta}>
+								{activePlan.exercises.length} exercises •{" "}
+								{activePlan.estimatedDuration} min
+							</Text>
+						</View>
+						<TouchableOpacity
+							style={styles.startPlanButton}
+							onPress={() => handleStartWorkout(activePlan.id, activePlan.name)}
+						>
+							<Ionicons name="play" size={20} color="#FFFFFF" />
+						</TouchableOpacity>
+					</TouchableOpacity>
+				</View>
+			)}
+
+			{/* My Workout Plans */}
+			<View style={styles.section}>
+				<View style={styles.sectionHeader}>
+					<Text style={styles.sectionTitle}>My Workout Plans</Text>
+					<TouchableOpacity onPress={handleSeeAllPlans}>
+						<Text style={styles.seeAll}>See All</Text>
+					</TouchableOpacity>
+				</View>
+
+				{workoutPlans.length === 0 ? (
+					<TouchableOpacity
+						style={styles.emptyCard}
+						onPress={handleSeeAllPlans}
+					>
+						<Ionicons
+							name="add-circle-outline"
+							size={40}
+							color={theme.textMuted}
+						/>
+						<Text style={styles.emptyText}>Create Your First Plan</Text>
+						<Text style={styles.emptySubtext}>
+							Design custom workout routines
+						</Text>
+					</TouchableOpacity>
+				) : (
+					<ScrollView
+						horizontal
+						showsHorizontalScrollIndicator={false}
+						style={styles.plansScroll}
+					>
+						{workoutPlans.slice(0, 5).map((plan) => (
+							<TouchableOpacity
+								key={plan.id}
+								style={[styles.planCard, { borderLeftColor: plan.color }]}
+								onPress={() => handleStartWorkout(plan.id, plan.name)}
+							>
+								<View style={styles.planCardHeader}>
+									<View
+										style={[
+											styles.planCardIcon,
+											{ backgroundColor: plan.color + "20" },
+										]}
+									>
+										<Ionicons
+											name={plan.icon as any}
+											size={18}
+											color={plan.color}
+										/>
+									</View>
+									<Text style={styles.planCardDuration}>
+										{plan.estimatedDuration}m
+									</Text>
+								</View>
+								<Text style={styles.planCardName} numberOfLines={1}>
+									{plan.name}
+								</Text>
+								<Text style={styles.planCardExercises}>
+									{plan.exercises.length} exercises
+								</Text>
+							</TouchableOpacity>
+						))}
+					</ScrollView>
+				)}
+			</View>
+
+			{/* Recent Activity */}
+			<View style={styles.section}>
+				<View style={styles.sectionHeader}>
+					<Text style={styles.sectionTitle}>Recent Activity</Text>
+					<TouchableOpacity onPress={handleSeeAllHistory}>
+						<Text style={styles.seeAll}>View All</Text>
+					</TouchableOpacity>
+				</View>
+
+				{recentWorkouts.length === 0 ? (
+					<View style={styles.emptyRecentCard}>
+						<Ionicons
+							name="barbell-outline"
+							size={32}
+							color={theme.textMuted}
+						/>
+						<Text style={styles.emptyRecentText}>No workouts yet</Text>
+						<Text style={styles.emptyRecentSubtext}>
+							Start a workout to see your history
+						</Text>
+					</View>
+				) : (
+					recentWorkouts.map((workout) => (
+						<TouchableOpacity key={workout.id} style={styles.recentCard}>
+							<View style={styles.recentIcon}>
+								<Ionicons name="barbell" size={20} color={theme.primary} />
+							</View>
+							<View style={styles.recentContent}>
+								<Text style={styles.recentName}>{workout.name}</Text>
+								<Text style={styles.recentMeta}>
+									{new Date(workout.date).toLocaleDateString()} •{" "}
+									{workout.duration} min • {workout.exercises.length} exercises
+								</Text>
+							</View>
+							<View style={styles.recentVolume}>
+								<Text style={styles.recentVolumeValue}>
+									{Math.round(workout.totalVolume / 1000)}k
+								</Text>
+								<Text style={styles.recentVolumeLabel}>
+									{fitnessProfile?.weightUnit || "kg"}
+								</Text>
+							</View>
+						</TouchableOpacity>
+					))
+				)}
+			</View>
+
+			{/* Motivational Tips */}
+			<View style={styles.tipCard}>
+				<Ionicons name="bulb" size={24} color={theme.warning} />
+				<View style={styles.tipContent}>
+					<Text style={styles.tipTitle}>Pro Tip</Text>
+					<Text style={styles.tipText}>
+						Progressive overload is key! Try to increase weight or reps each
+						week for consistent gains.
+					</Text>
+				</View>
+			</View>
+
+			<View style={{ height: 40 }} />
+
+			{sheets}
 		</ScrollView>
 	);
 }

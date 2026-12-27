@@ -22,12 +22,19 @@
  */
 
 import { useColors } from "@/src/context/themeContext";
-import React from "react";
+import { useIsBloom } from "@/src/context/gameStore";
+import { useSegments } from "expo-router";
+import React, { createContext, useContext } from "react";
 import { View } from "react-native";
 import {
 	SafeAreaInsetsContext,
 	useSafeAreaInsets,
 } from "react-native-safe-area-context";
+
+/** Bloom pictures run up behind the status bar, so those screens pad themselves. */
+const TopInset = createContext(0);
+/** Status bar height a screen has to leave clear itself. 0 when the frame already did. */
+export const useTopInset = () => useContext(TopInset);
 
 export const SafeAreaFrame: React.FC<{ children: React.ReactNode }> = ({
 	children,
@@ -37,12 +44,15 @@ export const SafeAreaFrame: React.FC<{ children: React.ReactNode }> = ({
 	// explicit colour they show the raw window background, which reads as two
 	// mismatched bands in dark mode.
 	const theme = useColors();
+	const bloom = useIsBloom();
+	const segments = useSegments() as string[];
+	const bleed = bloom && segments[0] === "(tabs)";
 
 	return (
 		<View
 			style={{
 				flex: 1,
-				paddingTop: insets.top,
+				paddingTop: bleed ? 0 : insets.top,
 				paddingBottom: insets.bottom,
 				backgroundColor: theme.background,
 			}}
@@ -50,7 +60,7 @@ export const SafeAreaFrame: React.FC<{ children: React.ReactNode }> = ({
 			<SafeAreaInsetsContext.Provider
 				value={{ top: 0, bottom: 0, left: insets.left, right: insets.right }}
 			>
-				{children}
+				<TopInset.Provider value={bleed ? insets.top : 0}>{children}</TopInset.Provider>
 			</SafeAreaInsetsContext.Provider>
 		</View>
 	);

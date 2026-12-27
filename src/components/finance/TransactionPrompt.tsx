@@ -5,6 +5,8 @@
 
 import { Alert } from "@/src/components/CustomAlert";
 import { useFinanceStore } from "@/src/context/financeStoreDB";
+import { playMoneyMoment } from "@/src/components/bloom/moments/moneyMoment";
+import { useGameStore } from "@/src/context/gameStore";
 import { Theme, useTheme } from "@/src/context/themeContext";
 import { useTransactionDetectionStore } from "@/src/context/transactionDetectionStore";
 import { useFinanceCategories } from "@/src/hooks/useFinanceCategories";
@@ -171,6 +173,12 @@ export function TransactionPrompt({
 			await learnCategory({ ...transaction, type: transactionType }, selectedCategory);
 			await markAsProcessed(transaction.id);
 			onAdd();
+			if (useGameStore.getState().design === "bloom") {
+				playMoneyMoment(
+					{ type: transactionType, amount: amountNum, category: selectedCategory, date },
+					financeCategories.getInfo(transactionType, selectedCategory)?.name ?? "This budget",
+				);
+			}
 		} catch (error: any) {
 			Alert.error("Couldn't add", error?.message || "Please try again.");
 		} finally {

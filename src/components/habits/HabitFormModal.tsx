@@ -230,6 +230,8 @@ interface HabitFormModalProps {
 	visible: boolean;
 	/** The habit to edit. Omit to create a new one. */
 	habit?: Habit | null;
+	/** Fills in a new habit from the library. Ignored when editing. */
+	preset?: HabitFormValues | null;
 	onClose: () => void;
 	onSubmit: (values: HabitFormValues) => void | Promise<void>;
 }
@@ -237,6 +239,7 @@ interface HabitFormModalProps {
 export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 	visible,
 	habit,
+	preset,
 	onClose,
 	onSubmit,
 }) => {
@@ -375,6 +378,18 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 			setNotes("");
 			setReminderSound(USE_DEFAULT_SOUND);
 			setAlarmSound(USE_DEFAULT_SOUND);
+			if (preset) {
+				const days = preset.frequency.schedule.kind === "weekdays" ? preset.frequency.schedule.days : null;
+				setName(preset.name);
+				setDescription(preset.description);
+				setQuestion(preset.question);
+				setColor(preset.color);
+				setIcon(preset.icon);
+				setFrequencyType(days ? "specific_days" : "daily");
+				setSelectedDays(days ?? ALL_DAYS);
+				setPerDay(preset.frequency.perDay);
+				setReminderTime(preset.reminderTime);
+			}
 			return;
 		}
 
@@ -407,7 +422,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 		setNotes(habit.notes || "");
 		setReminderSound(habit.reminderSound || USE_DEFAULT_SOUND);
 		setAlarmSound(habit.alarmSound || USE_DEFAULT_SOUND);
-	}, [visible, habit, translateY]);
+	}, [visible, habit, preset, translateY]);
 
 	const toggleDay = (dayIndex: number) => {
 		if (selectedDays.includes(dayIndex)) {

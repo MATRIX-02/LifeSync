@@ -1,5 +1,6 @@
 // FitZone (workouts) Main Screen - Tab-based navigation
 
+import type { SubTab } from "@/src/components/workout/nutriplan/types";
 import {
 	PremiumFeatureGate,
 	useSubscriptionCheck,
@@ -24,9 +25,14 @@ import { Theme, useColors, useTheme } from "@/src/context/themeContext";
 import { useWorkoutStore } from "@/src/context/workoutStoreDB";
 import { useTabPersistence } from "@/src/hooks/useNavigationPersistence";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useModuleRedirect } from "@/src/hooks/useModuleRedirect";
+import { useIsFocused } from "@react-navigation/native";
+import { HeaderLink, PageHeader, Sections } from "@/src/components/bloom/world/World";
+import { useBloomUi, useGoHome } from "@/src/context/bloomUiStore";
+import React, { useEffect, useState, useRef } from "react";
 import {
+	BackHandler,
 	Animated,
 	Dimensions,
 	useWindowDimensions,
@@ -59,6 +65,9 @@ const tabs: { key: TabType; label: string; icon: string }[] = [
 	{ key: "insights", label: "Insights", icon: "sparkles" },
 ];
 
+/** Bloom: the pages behind the Food table. */
+const FOOD_PAGES: Partial<Record<SubTab, string>> = { water: "Water", gut: "Gut health", fasting: "Fasting", insights: "Food insights" };
+
 export default function WorkoutTrackerScreen() {
 	// Live width - the module-level one is frozen at load and goes stale on rotation.
 	const { width } = useWindowDimensions();
@@ -69,23 +78,38 @@ export default function WorkoutTrackerScreen() {
 		useWorkoutStore();
 	const { profile: authProfile, user } = useAuthStore();
 	const bloom = useIsBloom();
-	const { isModuleEnabled, getFirstEnabledModule, _hasHydrated } =
-		useModuleStore();
+	const focused = useIsFocused();
+	const { isModuleEnabled, _hasHydrated } = useModuleStore();
 
 	// Subscription checks for workout limits
 	const subscriptionCheck = useSubscriptionCheck();
 
 	// Check if module is disabled
 	const isWorkoutEnabled = isModuleEnabled("workout");
-	const firstEnabledModule = getFirstEnabledModule();
 
 	// Persist active tab locally
 	const [activeTab, setActiveTab, tabLoaded] = useTabPersistence<TabType>(
 		"workout",
 		"dashboard",
+		!bloom,
 	);
+	/** Bloom: the page open inside Food. */
+	const [foodPart, setFoodPart] = useState<SubTab>("hydration");
+	const workoutBack = useRef<(() => void) | null>(null);
+	useEffect(() => setFoodPart("hydration"), [activeTab]);
+	useGoHome("/workout", () => setActiveTab("dashboard"));
+	// The water widget opens the Food page.
+	const { open } = useLocalSearchParams<{ open?: string }>();
+	useEffect(() => {
+		if (!open || !tabLoaded) return;
+		setActiveTab(open === "food" ? "nutrition" : "dashboard");
+		setFoodPart("hydration");
+		router.setParams({ open: undefined });
+	}, [open, tabLoaded]);
 	const [tabIndicatorAnim] = useState(new Animated.Value(0));
 	const [showActiveWorkout, setShowActiveWorkout] = useState(false);
+	/** A new key reopens the workout: Android closes a modal on a hardware Escape key without telling us. */
+	const [workoutKey, setWorkoutKey] = useState(0);
 	const [drawerOpen, setDrawerOpen] = useState(false);
 	const [drawerAnim] = useState(new Animated.Value(-width * 0.8));
 
@@ -107,17 +131,8 @@ export default function WorkoutTrackerScreen() {
 		}).length;
 	};
 
-	// Redirect if module is disabled - MUST be a hook, cannot be conditional
-	useEffect(() => {
-		// Only redirect after store has hydrated to avoid false redirects
-		if (_hasHydrated && !isWorkoutEnabled) {
-			if (firstEnabledModule === "habits") {
-				router.replace("/(tabs)");
-			} else if (firstEnabledModule === "finance") {
-				router.replace("/(tabs)/finance");
-			}
-		}
-	}, [isWorkoutEnabled, firstEnabledModule, router, _hasHydrated]);
+	// A hook, so it has to run before the early returns below.
+	useModuleRedirect("workout");
 
 	// Animate drawer
 	useEffect(() => {
@@ -133,6 +148,24 @@ export default function WorkoutTrackerScreen() {
 			}
 		}
 	}, [tabLoaded]); // Only run once when tabLoaded changes
+
+	// Picked "Workout" from the lotus button. Same limit check as Start.
+	const intent = useBloomUi((s) => s.intent);
+	useEffect(() => {
+		if (!bloom || intent !== "workout" || !tabLoaded) return;
+		useBloomUi.getState().setIntent(null);
+		setActiveTab("dashboard");
+	}, [bloom, intent, tabLoaded]);
+	// Back from a page inside FitZone goes up one level before leaving.
+	useEffect(() => {
+		if (!bloom || activeTab === "dashboard" || !focused) return;
+		const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+			if (activeTab === "nutrition" && foodPart !== "hydration") setFoodPart("hydration");
+			else setActiveTab(activeTab === "history" || activeTab === "insights" ? "statistics" : "dashboard");
+			return true;
+		});
+		return () => sub.remove();
+	}, [bloom, activeTab, foodPart, focused]);
 
 	// Show nothing while store is hydrating or tab state is loading
 	if (!_hasHydrated || !tabLoaded) {
@@ -165,7 +198,24 @@ export default function WorkoutTrackerScreen() {
 			return;
 		}
 		setShowActiveWorkout(true);
+		setWorkoutKey((k) => k + 1);
 	};
+
+	// Bloom keeps three sections in reach; the rest open from inside them.
+	const main = activeTab === "nutrition" || activeTab === "statistics" ? activeTab : "dashboard";
+	const bloomNav = (color: string) => (
+		<Sections
+			items={[
+				{ key: "dashboard", label: "Train" },
+				{ key: "nutrition", label: "Food" },
+				{ key: "statistics", label: "Progress" },
+			]}
+			active={main}
+			onChange={(key) => handleTabChange(key as TabType)}
+			color={color}
+			accent={theme.primary}
+		/>
+	);
 
 	const renderTabContent = () => {
 		const gender = fitnessProfile?.gender || "male";
@@ -177,10 +227,11 @@ export default function WorkoutTrackerScreen() {
 						onStartWorkout={handleStartWorkout}
 						onNavigateToTab={handleTabChange}
 						subscriptionCheck={subscriptionCheck}
+						nav={bloom ? bloomNav("#FFFFFF") : undefined}
 					/>
 				);
 			case "nutrition":
-				return <NutriPlan theme={theme} />;
+				return <NutriPlan theme={theme} part={foodPart} onPart={setFoodPart} nav={bloom ? bloomNav("#FFFFFF") : undefined} />;
 			case "statistics":
 				return (
 					<WorkoutStatistics
@@ -219,6 +270,48 @@ export default function WorkoutTrackerScreen() {
 				);
 		}
 	};
+
+	if (bloom) {
+		const BACK: Partial<Record<TabType, { title: string; to: TabType }>> = {
+			plans: { title: "Plans", to: "dashboard" },
+			history: { title: "All workouts", to: "statistics" },
+			insights: { title: "Coach", to: "statistics" },
+		};
+		const inFood = activeTab === "nutrition" && foodPart !== "hydration";
+		const back = inFood
+			? { title: FOOD_PAGES[foodPart] ?? "Food", to: "nutrition" as TabType }
+			: BACK[activeTab];
+		return (
+			<View style={styles.container}>
+				{activeTab !== "dashboard" && (activeTab !== "nutrition" || inFood) && (
+					<PageHeader
+						title={back?.title ?? "Progress"}
+						onBack={inFood ? () => setFoodPart("hydration") : back ? () => handleTabChange(back.to) : undefined}
+						nav={back ? undefined : bloomNav(theme.text)}
+						right={
+							activeTab === "statistics" ? (
+								<>
+									<HeaderLink label="Workouts" onPress={() => handleTabChange("history")} />
+									<HeaderLink label="Coach" onPress={() => handleTabChange("insights")} />
+								</>
+							) : undefined
+						}
+					/>
+				)}
+				<View style={{ flex: 1 }}>{renderTabContent()}</View>
+				<Modal
+					key={workoutKey}
+					visible={showActiveWorkout || !!currentSession}
+					animationType="slide"
+					onRequestClose={() => workoutBack.current?.()}
+					statusBarTranslucent
+					navigationBarTranslucent
+				>
+					<ActiveWorkoutScreen theme={theme} onClose={() => setShowActiveWorkout(false)} backRef={workoutBack} />
+				</Modal>
+			</View>
+		);
+	}
 
 	const tabWidth = (width - 32) / tabs.length;
 	const translateX = tabIndicatorAnim.interpolate({

@@ -1,5 +1,6 @@
 // Workout History - View past workout sessions
 
+import { useOpenStyles } from "@/src/components/bloom/open";
 import { Alert } from "@/src/components/CustomAlert";
 import { estimateSessionCalories } from "@/src/utils/calories";
 import { SubscriptionCheckResult } from "@/src/components/PremiumFeatureGate";
@@ -55,7 +56,10 @@ export default function WorkoutHistory({
 	const [expandedSession, setExpandedSession] = useState<string | null>(null);
 	const [filter, setFilter] = useState<"all" | "week" | "month">("all");
 
-	const styles = createStyles(theme);
+	const styles = useOpenStyles(createStyles(theme), theme, {
+		open: ["statsOverview"],
+		row: ["sessionCard"],
+	});
 
 	const handleDeleteSession = (session: WorkoutSession) => {
 		Alert.alert(

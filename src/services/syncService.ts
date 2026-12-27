@@ -8,6 +8,7 @@ import { supabase } from "../config/supabase";
 import { logToDbLog } from "../context/habitStoreDB";
 import { customExerciseToDb } from "../context/workoutStoreDB/helpers";
 import { stripServerBalances } from "../context/financeStoreDB/helpers";
+import { leaveLeague } from "./leagueService";
 import { getQueueState } from "./writeQueue";
 
 // Types for sync status
@@ -1387,6 +1388,11 @@ export const deleteAllCloudData = async (
 				.eq("user_id", userId);
 			await supabase.from("finance_debts").delete().eq("user_id", userId);
 			await supabase.from("split_groups").delete().eq("user_id", userId);
+		}
+
+		if (!module || module === "all") {
+			// Name, tier and past weeks in the leagues.
+			if (!(await leaveLeague(true))) throw new Error("Couldn't erase your league data");
 		}
 
 		// Study Hub was removed from the app, but users may still have rows from

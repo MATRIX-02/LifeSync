@@ -1,6 +1,7 @@
 import { BLOOM_DISPLAY } from "@/src/constants/bloomFonts";
 import { useGameStore, useIsBloom } from "@/src/context/gameStore";
 import { useHabitStore } from "@/src/context/habitStoreDB";
+import { useMoments } from "@/src/context/momentStore";
 import { Theme, useColors } from "@/src/context/themeContext";
 import { useGameProgress, useGameReady } from "@/src/hooks/useGameProgress";
 import { nextStage, stageFor } from "@/src/services/game/xp";
@@ -24,6 +25,7 @@ export function LevelUpOverlay() {
 	const { userId, level, player } = game;
 	const seen = player?.seenLevel;
 	const setSeenLevel = useGameStore((s) => s.setSeenLevel);
+	const busy = useMoments((s) => !!s.current);
 	const [reached, setReached] = useState<{ from: number; to: number } | null>(null);
 
 	useEffect(() => {
@@ -42,7 +44,8 @@ export function LevelUpOverlay() {
 		return () => clearTimeout(timer);
 	}, [ready, userId, level, seen, bloom, setSeenLevel]);
 
-	if (!bloom || !reached) return null;
+	// One celebration at a time: the workout or money moment goes first.
+	if (!bloom || !reached || busy) return null;
 	return <Celebration {...reached} character={game.character} onClose={() => setReached(null)} />;
 }
 

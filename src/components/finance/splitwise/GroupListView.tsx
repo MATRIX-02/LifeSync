@@ -1,3 +1,5 @@
+import { useIsBloom } from "@/src/context/gameStore";
+import { useOpenStyles } from "@/src/components/bloom/open";
 import { Theme, useColors } from "@/src/context/themeContext";
 import {
 	calculateGroupBalances,
@@ -55,7 +57,7 @@ export function GroupListView({
 	onOpenExpense,
 }: Props) {
 	const theme = useColors();
-	const s = useMemo(() => createStyles(theme), [theme]);
+	const s = useOpenStyles(useMemo(() => createStyles(theme), [theme]), theme, { open: ["balanceCard"] });
 	const [showArchived, setShowArchived] = useState(false);
 
 	const owed = friendBalances.filter((f) => f.net > 0).reduce((sum, f) => sum + f.net, 0);
@@ -109,7 +111,7 @@ export function GroupListView({
 			refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
 		>
 			<View style={s.header}>
-				<Text style={s.title}>Split Expenses</Text>
+				<Text style={s.title}>{useIsBloom() ? "Balances" : "Split Expenses"}</Text>
 				<TouchableOpacity style={s.iconButton} onPress={onOpenSearch}>
 					<Ionicons name="search" size={20} color={theme.text} />
 				</TouchableOpacity>

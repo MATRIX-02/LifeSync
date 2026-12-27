@@ -203,10 +203,13 @@ export async function handleWaterNotificationAction(payload: unknown): Promise<b
  * Logs through the nutrition store when it's loaded, so open screens update;
  * otherwise (app closed) writes the same row straight to Supabase.
  */
-async function logWaterInBackground(amount: number): Promise<void> {
+export async function logWaterInBackground(amount: number): Promise<void> {
 	const store = useNutritionStore.getState();
 	if (store.userId) {
+		const before = store.hydrationLogs;
 		await store.logWater(amount);
+		// The store reports a failed save only in the log.
+		if (useNutritionStore.getState().hydrationLogs === before) throw new Error("Water was not saved");
 		return;
 	}
 

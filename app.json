@@ -11,7 +11,7 @@
 		"splash": {
 			"image": "./assets/images/splash-icon.png",
 			"resizeMode": "contain",
-			"backgroundColor": "#060F2B"
+			"backgroundColor": "#0B1026"
 		},
 		"ios": {
 			"supportsTablet": true,
@@ -35,7 +35,7 @@
 			"adaptiveIcon": {
 				"foregroundImage": "./assets/images/adaptive-icon.png",
 				"monochromeImage": "./assets/images/monochrome-icon.png",
-				"backgroundColor": "#060F2B"
+				"backgroundColor": "#0B1026"
 			},
 			"edgeToEdgeEnabled": true,
 			"predictiveBackGestureEnabled": false,
@@ -62,9 +62,15 @@
 			[
 				"react-native-android-widget",
 				{
+					"fonts": [
+						"./assets/fonts/bloom/BloomSans-Display.ttf",
+						"./assets/fonts/bloom/BloomSans-Bold.ttf",
+						"./assets/fonts/bloom/BloomSans-Medium.ttf"
+					],
 					"widgets": [
 						{
 							"name": "TodayHabits",
+							"previewImage": "./assets/images/widgets/habits.png",
 							"label": "Today's habits",
 							"description": "Your habits for today - tick them off from the home screen",
 							"minWidth": "250dp",
@@ -76,12 +82,73 @@
 						},
 						{
 							"name": "Finance",
+							"previewImage": "./assets/images/widgets/money.png",
 							"label": "Money",
 							"description": "This month's spending and income, and your recent transactions",
 							"minWidth": "250dp",
 							"minHeight": "180dp",
 							"targetCellWidth": 4,
 							"targetCellHeight": 3,
+							"resizeMode": "horizontal|vertical",
+							"updatePeriodMillis": 1800000
+						},
+						{
+							"name": "You",
+							"previewImage": "./assets/images/widgets/you.png",
+							"label": "You",
+							"description": "Your character, level, streak and what's left today",
+							"minWidth": "250dp",
+							"minHeight": "110dp",
+							"targetCellWidth": 4,
+							"targetCellHeight": 2,
+							"resizeMode": "horizontal|vertical",
+							"updatePeriodMillis": 1800000
+						},
+						{
+							"name": "Lotus",
+							"previewImage": "./assets/images/widgets/lotus.png",
+							"label": "Lotus",
+							"description": "One petal per habit, open as you finish them",
+							"minWidth": "110dp",
+							"minHeight": "110dp",
+							"targetCellWidth": 2,
+							"targetCellHeight": 2,
+							"resizeMode": "horizontal|vertical",
+							"updatePeriodMillis": 1800000
+						},
+						{
+							"name": "Water",
+							"previewImage": "./assets/images/widgets/water.png",
+							"label": "Water",
+							"description": "Today's glass. Tap to add 250 ml",
+							"minWidth": "180dp",
+							"minHeight": "110dp",
+							"targetCellWidth": 3,
+							"targetCellHeight": 2,
+							"resizeMode": "horizontal|vertical",
+							"updatePeriodMillis": 1800000
+						},
+						{
+							"name": "Train",
+							"previewImage": "./assets/images/widgets/train.png",
+							"label": "Training",
+							"description": "Your last seven days of workouts",
+							"minWidth": "180dp",
+							"minHeight": "110dp",
+							"targetCellWidth": 3,
+							"targetCellHeight": 2,
+							"resizeMode": "horizontal|vertical",
+							"updatePeriodMillis": 1800000
+						},
+						{
+							"name": "Calm",
+							"previewImage": "./assets/images/widgets/calm.png",
+							"label": "Calm",
+							"description": "The way to a quiet minute",
+							"minWidth": "110dp",
+							"minHeight": "110dp",
+							"targetCellWidth": 2,
+							"targetCellHeight": 2,
 							"resizeMode": "horizontal|vertical",
 							"updatePeriodMillis": 1800000
 						}
@@ -91,6 +158,9 @@
 			[
 				"expo-alternate-app-icons",
 				[
+					{ "name": "Blossom", "ios": "./assets/images/app-icons/blossom.png", "android": { "foregroundImage": "./assets/images/app-icons/blossom-foreground.png", "backgroundColor": "#F4A9BA" } },
+					{ "name": "Paper", "ios": "./assets/images/app-icons/paper.png", "android": { "foregroundImage": "./assets/images/app-icons/paper-foreground.png", "backgroundColor": "#F6F1E7" } },
+					{ "name": "Leaf", "ios": "./assets/images/app-icons/leaf.png", "android": { "foregroundImage": "./assets/images/app-icons/leaf-foreground.png", "backgroundColor": "#060F2B" } },
 					{ "name": "Light", "ios": "./assets/images/app-icons/light.png", "android": { "foregroundImage": "./assets/images/app-icons/light-foreground.png", "backgroundColor": "#F4F7FB" } },
 					{ "name": "Black", "ios": "./assets/images/app-icons/black.png", "android": { "foregroundImage": "./assets/images/app-icons/black-foreground.png", "backgroundColor": "#000000" } },
 					{ "name": "Ocean", "ios": "./assets/images/app-icons/ocean.png", "android": { "foregroundImage": "./assets/images/app-icons/ocean-foreground.png", "backgroundColor": "#0A84FF" } }
@@ -120,9 +190,15 @@
 					]
 				}
 			],
+			[
+				"expo-splash-screen",
+				{ "image": "./assets/images/splash-icon.png", "imageWidth": 200, "resizeMode": "contain", "backgroundColor": "#0B1026" }
+			],
+			"./plugins/withAnimatedSplash.js",
 			"expo-web-browser",
 			"expo-secure-store",
 			"./plugins/withSmsPermission",
+			"./plugins/withFreshUpdatesResources.js",
 			"./plugins/withNotificationListener",
 			"./plugins/withReleaseSigning"
 		],

@@ -1,7 +1,12 @@
+import { useOpenStyles } from "@/src/components/bloom/open";
 import { Alert } from "@/src/components/CustomAlert";
 import { MuscleBodyMap } from "@/src/components/muscle-map";
 import { supabase } from "@/src/config/supabase";
-import { BloomProfile } from "@/src/components/bloom/BloomProfile";
+import { BloomYou } from "@/src/components/bloom/BloomYou";
+import { BodyModel } from "@/src/components/bloom/body/BodyModel";
+import { HeaderLink, PageHeader } from "@/src/components/bloom/world/World";
+import { useGoHome } from "@/src/context/bloomUiStore";
+import { useIsFocused } from "@react-navigation/native";
 import { useAuthStore } from "@/src/context/authStore";
 import { useIsBloom } from "@/src/context/gameStore";
 import { useHabitStore } from "@/src/context/habitStoreDB";
@@ -23,6 +28,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
+	BackHandler,
 	ActionSheetIOS,
 	Dimensions,
 	Image,
@@ -52,6 +58,22 @@ export default function ProfileScreen() {
 		user,
 	} = useAuthStore();
 	const bloom = useIsBloom();
+	const focused = useIsFocused();
+	/** Bloom: which page is open on top of "You". */
+	const [detail, setDetail] = useState<"profile" | "fitness" | null>(null);
+	useGoHome("/profile", () => {
+		setDetail(null);
+		setIsEditing(false);
+	});
+	useEffect(() => {
+		if (!bloom || !detail || !focused) return;
+		const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+			setDetail(null);
+			setIsEditing(false);
+			return true;
+		});
+		return () => sub.remove();
+	}, [bloom, detail, focused]);
 	const {
 		getActiveHabits,
 		getOverallStats,
@@ -64,7 +86,10 @@ export default function ProfileScreen() {
 		getWorkoutStats,
 		workoutSessions,
 	} = useWorkoutStore();
-	const styles = createStyles(theme);
+	const styles = useOpenStyles(createStyles(theme), theme, {
+		open: ["fitnessCard", "bodyMapContainer", "selectedMuscleCard"],
+		hide: ["signOutSection"],
+	});
 
 	const [isEditing, setIsEditing] = useState(false);
 	const [name, setName] = useState(authProfile?.full_name || "");
@@ -531,6 +556,42 @@ export default function ProfileScreen() {
 		return "Just now";
 	};
 
+	const confirmSignOut = () => {
+		Alert.alert("Sign Out", "Are you sure you want to sign out?", [
+			{
+				text: "Cancel",
+				style: "cancel",
+			},
+			{
+				text: "Sign Out",
+				style: "destructive",
+				onPress: async () => {
+					await signOut();
+				},
+			},
+		]);
+	};
+
+	if (bloom && (!detail || (detail === "profile" && !isEditing))) {
+		return (
+			<BloomYou
+				name={authProfile?.full_name || "Set up your profile"}
+				admin={isAdmin()}
+				onEdit={() => {
+					setActiveTab("profile");
+					setIsEditing(true);
+					setDetail("profile");
+				}}
+				onBody={() => {
+					setActiveTab("fitness");
+					setIsEditing(false);
+					setDetail("fitness");
+				}}
+				onSignOut={confirmSignOut}
+			/>
+		);
+	}
+
 	return (
 		<View style={styles.container}>
 			<StatusBar
@@ -538,6 +599,26 @@ export default function ProfileScreen() {
 				backgroundColor={theme.background}
 			/>
 
+			{bloom ? (
+				<PageHeader
+					title={activeTab === "fitness" ? "Body and goals" : "Edit profile"}
+					onBack={() => {
+						setIsEditing(false);
+						if (activeTab === "profile" || !isEditing) setDetail(null);
+					}}
+					right={
+						<HeaderLink
+							label={isEditing ? "Save" : "Edit"}
+							onPress={() => {
+								if (!isEditing) setIsEditing(true);
+								else if (activeTab === "profile") handleSave();
+								else handleSaveFitness();
+							}}
+						/>
+					}
+				/>
+			) : (
+			<>
 			{/* Header */}
 			<View style={styles.header}>
 				<TouchableOpacity
@@ -619,6 +700,8 @@ export default function ProfileScreen() {
 					</Text>
 				</TouchableOpacity>
 			</View>
+			</>
+			)}
 
 			<ScrollView
 				style={styles.scrollView}
@@ -626,14 +709,7 @@ export default function ProfileScreen() {
 			>
 				{activeTab === "profile" ? (
 					<>
-						{/* Profile Avatar Section. Bloom shows the character; the photo
-						    is still there to change while editing. */}
-						{bloom && !isEditing ? (
-							<BloomProfile
-								name={authProfile?.full_name || "Set up your profile"}
-								email={authProfile?.email || user?.email}
-							/>
-						) : (
+						{/* Profile Avatar Section */}
 						<View style={styles.avatarSection}>
 							<TouchableOpacity
 								style={styles.avatarContainer}
@@ -673,7 +749,6 @@ export default function ProfileScreen() {
 								</>
 							)}
 						</View>
-						)}
 
 						{/* Edit Form */}
 						{isEditing ? (
@@ -950,6 +1025,17 @@ export default function ProfileScreen() {
 									</TouchableOpacity>
 								</View>
 								<View style={styles.bodyMapContainer}>
+									{bloom ? (
+										<BodyModel
+											sex={gender === "female" ? "female" : "male"}
+											view={bodyView}
+											heat={muscleActivity}
+											height={420}
+											theme={theme}
+											alive
+											onPress={handleMusclePress}
+										/>
+									) : (
 									<MuscleBodyMap
 										gender={gender === "other" ? "male" : gender}
 										highlightedMuscles={muscleActivity}
@@ -960,6 +1046,7 @@ export default function ProfileScreen() {
 										theme={theme}
 										view={bodyView}
 									/>
+									)}
 								</View>
 								{/* Selected Muscle Info */}
 								{selectedMuscle && (
@@ -1456,21 +1543,7 @@ export default function ProfileScreen() {
 				<View style={styles.signOutSection}>
 					<TouchableOpacity
 						style={styles.signOutButton}
-						onPress={() => {
-							Alert.alert("Sign Out", "Are you sure you want to sign out?", [
-								{
-									text: "Cancel",
-									style: "cancel",
-								},
-								{
-									text: "Sign Out",
-									style: "destructive",
-									onPress: async () => {
-										await signOut();
-									},
-								},
-							]);
-						}}
+						onPress={confirmSignOut}
 					>
 						<Ionicons name="log-out-outline" size={22} color="#FF3B30" />
 						<Text style={styles.signOutText}>Sign Out</Text>

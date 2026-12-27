@@ -19,21 +19,24 @@ import {
 	useSegments,
 } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StatusBar, StyleSheet, View } from "react-native";
 import "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import AnnouncementModal from "@/src/components/AnnouncementModal";
 import { DesignChooser } from "@/src/components/bloom/DesignChooser";
+import { Moments } from "@/src/components/bloom/moments/Moments";
 import { LevelUpOverlay } from "@/src/components/bloom/LevelUpOverlay";
 import { AlertProvider } from "@/src/components/CustomAlert";
+import { OpeningScreen } from "@/src/components/OpeningScreen";
 import { SafeAreaFrame } from "@/src/components/SafeAreaFrame";
 import { SyncStatusBanner } from "@/src/components/SyncStatusBanner";
 import { isSupabaseConfigured } from "@/src/config/supabase";
 import { BLOOM_FONT_FILES } from "@/src/constants/bloomFonts";
 import { useAuthStore } from "@/src/context/authStore";
 import { useGameStore } from "@/src/context/gameStore";
+import { LeagueSync } from "@/src/context/leagueStore";
 import { useHabitStore } from "@/src/context/habitStoreDB";
 import { useModuleStore } from "@/src/context/moduleContext";
 import { ThemeProvider, useTheme } from "@/src/context/themeContext";
@@ -60,6 +63,8 @@ export const unstable_settings = {
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
+// No fade: Android drops the lotus first and fades only the ground, which dims ours.
+SplashScreen.setOptions({ duration: 0, fade: false });
 
 export default function RootLayout() {
 	const [fontsLoaded, error] = useFonts({
@@ -76,12 +81,12 @@ export default function RootLayout() {
 		if (error) throw error;
 	}, [error]);
 
-	useEffect(() => {
-		if (loaded) {
-			SplashScreen.hideAsync();
-		}
-	}, [loaded]);
+	// The system's opening screen stays until ours is drawn under it, or there
+	// is a blank gap while the first screens mount.
+	const showOurs = useCallback(() => void setTimeout(() => SplashScreen.hideAsync(), 60), []);
 
+	// Signed in or not is known, so the first screen is there to be shown.
+	const [ready, setReady] = useState(false);
 	const [notificationsPermitted, setNotificationsPermitted] = useState(false);
 	const hasRescheduledRef = useRef(false);
 	// Subscribed, not read via getState(), so the reschedule effect re-runs the
@@ -177,19 +182,22 @@ export default function RootLayout() {
 						{/* Sits above every screen: the user must be able to see that a
 						    change is saved locally but not yet on the server. */}
 						<SyncStatusBanner />
-						<RootLayoutNav />
+						<RootLayoutNav onReady={setReady} />
 						<UpdateProgressSheet />
 						<AnnouncementModal />
+						<Moments />
 						<LevelUpOverlay />
+						<LeagueSync />
 						<DesignChooser />
 					</SafeAreaFrame>
+					<OpeningScreen ready={ready} onShown={showOurs} />
 				</AlertProvider>
 			</ThemeProvider>
 		</SafeAreaProvider>
 	);
 }
 
-function RootLayoutNav() {
+function RootLayoutNav({ onReady }: { onReady: (ready: boolean) => void }) {
 	const { isDark, theme } = useTheme();
 	const {
 		user,
@@ -205,6 +213,9 @@ function RootLayoutNav() {
 	const rootNavigationState = useRootNavigationState();
 	const navigatorReady = !!rootNavigationState?.key;
 	const [isInitialized, setIsInitialized] = useState(false);
+	useEffect(() => {
+		if (isInitialized) onReady(true);
+	}, [isInitialized, onReady]);
 
 	// Cold start from a "Tap to add" detection: read the launching tap once,
 	// before the startup route is chosen, so the app opens on Money Hub with

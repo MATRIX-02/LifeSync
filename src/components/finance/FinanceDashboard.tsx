@@ -8,6 +8,8 @@ import {
 import AddTransactionModal from "@/src/components/finance/AddTransactionModal";
 import { LoadingState } from "@/src/components/LoadingState";
 import { SubscriptionCheckResult } from "@/src/components/PremiumFeatureGate";
+import { BloomMoney } from "@/src/components/bloom/money/BloomMoney";
+import { useIsBloom } from "@/src/context/gameStore";
 import { useFinancePrefsStore } from "@/src/context/financePrefsStore";
 import { useFinanceStore } from "@/src/context/financeStoreDB";
 import { Theme } from "@/src/context/themeContext";
@@ -41,6 +43,10 @@ interface FinanceDashboardProps {
 	currency: string;
 	onOpenDrawer?: () => void;
 	subscriptionCheck?: SubscriptionCheckResult;
+	/** Bloom: the module's sections, a notice to lead with, and the way to the other pages. */
+	nav?: React.ReactNode;
+	notice?: React.ReactNode;
+	onNavigate?: (tab: "transactions" | "budgets" | "split" | "analytics" | "insights") => void;
 }
 
 export default function FinanceDashboard({
@@ -48,6 +54,9 @@ export default function FinanceDashboard({
 	currency,
 	onOpenDrawer,
 	subscriptionCheck,
+	nav,
+	notice,
+	onNavigate,
 }: FinanceDashboardProps) {
 	const {
 		accounts,
@@ -69,6 +78,7 @@ export default function FinanceDashboard({
 	} = useFinanceStore();
 
 	const styles = createStyles(theme);
+	const bloom = useIsBloom();
 	const categories = useFinanceCategories();
 	const { refreshing, onRefresh } = useModuleRefresh("finance");
 
@@ -244,6 +254,334 @@ export default function FinanceDashboard({
 	// First load only: a refresh keeps the existing content on screen.
 	if (isLoading && accounts.length === 0 && transactions.length === 0) {
 		return <LoadingState label="Loading your finances…" />;
+	}
+
+	// Every sheet the dashboard can open. Both designs use the same ones.
+	const sheets = (
+		<>
+			{/* Add Account Modal */}
+			<Modal visible={showAddAccount} animationType="slide" transparent>
+				<View style={styles.modalOverlay}>
+					<View style={styles.modalContent}>
+						<View style={styles.modalHeader}>
+							<Text style={styles.modalTitle}>Add Account</Text>
+							<TouchableOpacity onPress={() => setShowAddAccount(false)}>
+								<Ionicons name="close" size={24} color={theme.text} />
+							</TouchableOpacity>
+						</View>
+
+						<ScrollView showsVerticalScrollIndicator={false}>
+							<View style={styles.formGroup}>
+								<Text style={styles.formLabel}>Account Name</Text>
+								<TextInput
+									style={styles.formInput}
+									value={accountName}
+									onChangeText={setAccountName}
+									placeholder="e.g., HDFC Savings"
+									placeholderTextColor={theme.textMuted}
+								/>
+							</View>
+
+							<View style={styles.formGroup}>
+								<Text style={styles.formLabel}>Account Type</Text>
+								<View style={styles.typeSelector}>
+									{accountTypes.map((type) => (
+										<TouchableOpacity
+											key={type}
+											style={[
+												styles.typeOption,
+												accountType === type && styles.typeOptionActive,
+											]}
+											onPress={() => setAccountType(type)}
+										>
+											<Ionicons
+												name={
+													type === "cash"
+														? "cash"
+														: type === "credit_card"
+															? "card"
+															: type === "investment"
+																? "trending-up"
+																: "wallet"
+												}
+												size={20}
+												color={accountType === type ? "#FFF" : theme.text}
+											/>
+											<Text
+												style={[
+													styles.typeOptionText,
+													accountType === type && styles.typeOptionTextActive,
+												]}
+											>
+												{type.replace("_", " ")}
+											</Text>
+										</TouchableOpacity>
+									))}
+								</View>
+							</View>
+
+							<View style={styles.formGroup}>
+								<Text style={styles.formLabel}>
+									{accountType === "credit_card"
+										? "Max Limit"
+										: "Current Balance"}
+								</Text>
+								<TextInput
+									style={styles.formInput}
+									value={accountBalance}
+									onChangeText={setAccountBalance}
+									placeholder="0.00"
+									placeholderTextColor={theme.textMuted}
+									keyboardType={
+										Platform.OS === "ios" ? "decimal-pad" : "numeric"
+									}
+								/>
+								<View style={styles.colorSelector}>
+									{COLORS.map((color) => (
+										<TouchableOpacity
+											key={color}
+											style={[
+												styles.colorOption,
+												{ backgroundColor: color },
+												accountColor === color && styles.colorOptionActive,
+											]}
+											onPress={() => setAccountColor(color)}
+										>
+											{accountColor === color && (
+												<Ionicons name="checkmark" size={16} color="#FFF" />
+											)}
+										</TouchableOpacity>
+									))}
+								</View>
+							</View>
+
+							<AccountDigitsField
+								value={accountDigits}
+								onChange={setAccountDigits}
+								theme={theme}
+								accountType={accountType}
+								groupStyle={styles.formGroup}
+								labelStyle={styles.formLabel}
+								inputStyle={styles.formInput}
+							/>
+
+							<TouchableOpacity
+								style={styles.submitButton}
+								onPress={handleAddAccount}
+							>
+								<Text style={styles.submitButtonText}>Add Account</Text>
+							</TouchableOpacity>
+						</ScrollView>
+					</View>
+				</View>
+			</Modal>
+
+			{/* Add Transaction Modal */}
+			<AddTransactionModal
+				visible={showAddTransaction}
+				onClose={() => setShowAddTransaction(false)}
+				theme={theme}
+				currency={currency}
+				initialType={transactionType}
+				onAddAccount={() => setShowAddAccount(true)}
+				subscriptionCheck={subscriptionCheck}
+				currentMonthTransactionCount={currentMonthTransactionCount}
+			/>
+
+			{/* Edit Account Modal */}
+			{editingAccount && (
+				<Modal visible animationType="slide" transparent>
+					<View style={styles.modalOverlay}>
+						<View style={styles.modalContent}>
+							<View style={styles.modalHeader}>
+								<Text style={styles.modalTitle}>Edit Account</Text>
+								<TouchableOpacity onPress={() => setEditingAccount(null)}>
+									<Ionicons name="close" size={24} color={theme.text} />
+								</TouchableOpacity>
+							</View>
+							<ScrollView showsVerticalScrollIndicator={false}>
+								<View style={styles.formGroup}>
+									<Text style={styles.formLabel}>Account Name</Text>
+									<TextInput
+										style={styles.formInput}
+										value={editForm.name}
+										onChangeText={(v) => setEditForm({ ...editForm, name: v })}
+										placeholder="e.g., HDFC Savings"
+										placeholderTextColor={theme.textMuted}
+									/>
+								</View>
+								<View style={styles.formGroup}>
+									<Text style={styles.formLabel}>Account Type</Text>
+									<View style={styles.typeSelector}>
+										{[
+											"cash",
+											"bank",
+											"credit_card",
+											"wallet",
+											"investment",
+										].map((type) => (
+											<TouchableOpacity
+												key={type}
+												style={[
+													styles.typeOption,
+													editForm.type === type && styles.typeOptionActive,
+												]}
+												onPress={() =>
+													setEditForm({
+														...editForm,
+														type: type as Account["type"],
+													})
+												}
+											>
+												<Ionicons
+													name={
+														type === "cash"
+															? "cash"
+															: type === "credit_card"
+																? "card"
+																: type === "investment"
+																	? "trending-up"
+																	: "wallet"
+													}
+													size={20}
+													color={editForm.type === type ? "#FFF" : theme.text}
+												/>
+												<Text
+													style={[
+														styles.typeOptionText,
+														editForm.type === type &&
+															styles.typeOptionTextActive,
+													]}
+												>
+													{type.replace("_", " ")}
+												</Text>
+											</TouchableOpacity>
+										))}
+									</View>
+								</View>
+								<View style={styles.formGroup}>
+									<Text style={styles.formLabel}>
+										{editForm.type === "credit_card"
+											? "Max Limit"
+											: "Current Balance"}
+									</Text>
+									<TextInput
+										style={styles.formInput}
+										value={editForm.balance}
+										onChangeText={(v) =>
+											setEditForm({ ...editForm, balance: v })
+										}
+										placeholder="0.00"
+										placeholderTextColor={theme.textMuted}
+										keyboardType={
+											Platform.OS === "ios" ? "decimal-pad" : "numeric"
+										}
+									/>
+									<View style={styles.colorSelector}>
+										{COLORS.map((color) => (
+											<TouchableOpacity
+												key={color}
+												style={[
+													styles.colorOption,
+													{ backgroundColor: color },
+													editForm.color === color && styles.colorOptionActive,
+												]}
+												onPress={() => setEditForm({ ...editForm, color })}
+											>
+												{editForm.color === color && (
+													<Ionicons name="checkmark" size={16} color="#FFF" />
+												)}
+											</TouchableOpacity>
+										))}
+									</View>
+								</View>
+								<AccountDigitsField
+									value={editForm.digits}
+									onChange={(digits) => setEditForm({ ...editForm, digits })}
+									theme={theme}
+									accountType={editForm.type}
+									groupStyle={styles.formGroup}
+									labelStyle={styles.formLabel}
+									inputStyle={styles.formInput}
+								/>
+								<TouchableOpacity
+									style={styles.submitButton}
+									onPress={handleSave}
+								>
+									<Text style={styles.submitButtonText}>Save</Text>
+								</TouchableOpacity>
+								<TouchableOpacity
+									style={[
+										styles.submitButton,
+										{ backgroundColor: theme.surface },
+									]}
+									onPress={() => setEditingAccount(null)}
+								>
+									<Text
+										style={[
+											styles.submitButtonText,
+											{ color: theme.textMuted },
+										]}
+									>
+										Cancel
+									</Text>
+								</TouchableOpacity>
+							</ScrollView>
+						</View>
+					</View>
+				</Modal>
+			)}
+		</>
+	);
+
+	if (bloom) {
+		return (
+			<>
+				<BloomMoney
+					nav={nav}
+					notice={
+						<>
+							{notice}
+							{loadError && (
+								<TouchableOpacity
+									style={styles.loadErrorBanner}
+									disabled={isLoading}
+									onPress={() => userId && initialize(userId)}
+								>
+									<Ionicons name="cloud-offline-outline" size={18} color={theme.error} />
+									<Text style={styles.loadErrorText}>
+										Couldn't load your finance data. Tap to try again.
+									</Text>
+								</TouchableOpacity>
+							)}
+						</>
+					}
+					currency={currency}
+					hidden={hideBalance}
+					onToggleHidden={toggleHideBalance}
+					onActivity={() => onNavigate?.("transactions")}
+					onBudgets={() => onNavigate?.("budgets")}
+					onSplit={() => onNavigate?.("split")}
+					onReports={() => onNavigate?.("analytics")}
+					onCoach={() => onNavigate?.("insights")}
+					onAddAccount={() => setShowAddAccount(true)}
+					onEditAccount={startEdit}
+					onDeleteAccount={(account) =>
+						Alert.alert(
+							"Delete account",
+							`Are you sure you want to delete "${account.name}"? This action cannot be undone.`,
+							[
+								{ text: "Cancel", style: "cancel" },
+								{ text: "Delete", style: "destructive", onPress: () => deleteAccount(account.id) },
+							],
+						)
+					}
+					refreshing={refreshing}
+					onRefresh={onRefresh}
+				/>
+				{sheets}
+			</>
+		);
 	}
 
 	return (
@@ -855,278 +1193,7 @@ export default function FinanceDashboard({
 
 			<View style={{ height: 30 }} />
 
-			{/* Add Account Modal */}
-			<Modal visible={showAddAccount} animationType="slide" transparent>
-				<View style={styles.modalOverlay}>
-					<View style={styles.modalContent}>
-						<View style={styles.modalHeader}>
-							<Text style={styles.modalTitle}>Add Account</Text>
-							<TouchableOpacity onPress={() => setShowAddAccount(false)}>
-								<Ionicons name="close" size={24} color={theme.text} />
-							</TouchableOpacity>
-						</View>
-
-						<ScrollView showsVerticalScrollIndicator={false}>
-							<View style={styles.formGroup}>
-								<Text style={styles.formLabel}>Account Name</Text>
-								<TextInput
-									style={styles.formInput}
-									value={accountName}
-									onChangeText={setAccountName}
-									placeholder="e.g., HDFC Savings"
-									placeholderTextColor={theme.textMuted}
-								/>
-							</View>
-
-							<View style={styles.formGroup}>
-								<Text style={styles.formLabel}>Account Type</Text>
-								<View style={styles.typeSelector}>
-									{accountTypes.map((type) => (
-										<TouchableOpacity
-											key={type}
-											style={[
-												styles.typeOption,
-												accountType === type && styles.typeOptionActive,
-											]}
-											onPress={() => setAccountType(type)}
-										>
-											<Ionicons
-												name={
-													type === "cash"
-														? "cash"
-														: type === "credit_card"
-															? "card"
-															: type === "investment"
-																? "trending-up"
-																: "wallet"
-												}
-												size={20}
-												color={accountType === type ? "#FFF" : theme.text}
-											/>
-											<Text
-												style={[
-													styles.typeOptionText,
-													accountType === type && styles.typeOptionTextActive,
-												]}
-											>
-												{type.replace("_", " ")}
-											</Text>
-										</TouchableOpacity>
-									))}
-								</View>
-							</View>
-
-							<View style={styles.formGroup}>
-								<Text style={styles.formLabel}>
-									{accountType === "credit_card"
-										? "Max Limit"
-										: "Current Balance"}
-								</Text>
-								<TextInput
-									style={styles.formInput}
-									value={accountBalance}
-									onChangeText={setAccountBalance}
-									placeholder="0.00"
-									placeholderTextColor={theme.textMuted}
-									keyboardType={
-										Platform.OS === "ios" ? "decimal-pad" : "numeric"
-									}
-								/>
-								<View style={styles.colorSelector}>
-									{COLORS.map((color) => (
-										<TouchableOpacity
-											key={color}
-											style={[
-												styles.colorOption,
-												{ backgroundColor: color },
-												accountColor === color && styles.colorOptionActive,
-											]}
-											onPress={() => setAccountColor(color)}
-										>
-											{accountColor === color && (
-												<Ionicons name="checkmark" size={16} color="#FFF" />
-											)}
-										</TouchableOpacity>
-									))}
-								</View>
-							</View>
-
-							<AccountDigitsField
-								value={accountDigits}
-								onChange={setAccountDigits}
-								theme={theme}
-								accountType={accountType}
-								groupStyle={styles.formGroup}
-								labelStyle={styles.formLabel}
-								inputStyle={styles.formInput}
-							/>
-
-							<TouchableOpacity
-								style={styles.submitButton}
-								onPress={handleAddAccount}
-							>
-								<Text style={styles.submitButtonText}>Add Account</Text>
-							</TouchableOpacity>
-						</ScrollView>
-					</View>
-				</View>
-			</Modal>
-
-			{/* Add Transaction Modal */}
-			<AddTransactionModal
-				visible={showAddTransaction}
-				onClose={() => setShowAddTransaction(false)}
-				theme={theme}
-				currency={currency}
-				initialType={transactionType}
-				onAddAccount={() => setShowAddAccount(true)}
-				subscriptionCheck={subscriptionCheck}
-				currentMonthTransactionCount={currentMonthTransactionCount}
-			/>
-
-			{/* Edit Account Modal */}
-			{editingAccount && (
-				<Modal visible animationType="slide" transparent>
-					<View style={styles.modalOverlay}>
-						<View style={styles.modalContent}>
-							<View style={styles.modalHeader}>
-								<Text style={styles.modalTitle}>Edit Account</Text>
-								<TouchableOpacity onPress={() => setEditingAccount(null)}>
-									<Ionicons name="close" size={24} color={theme.text} />
-								</TouchableOpacity>
-							</View>
-							<ScrollView showsVerticalScrollIndicator={false}>
-								<View style={styles.formGroup}>
-									<Text style={styles.formLabel}>Account Name</Text>
-									<TextInput
-										style={styles.formInput}
-										value={editForm.name}
-										onChangeText={(v) => setEditForm({ ...editForm, name: v })}
-										placeholder="e.g., HDFC Savings"
-										placeholderTextColor={theme.textMuted}
-									/>
-								</View>
-								<View style={styles.formGroup}>
-									<Text style={styles.formLabel}>Account Type</Text>
-									<View style={styles.typeSelector}>
-										{[
-											"cash",
-											"bank",
-											"credit_card",
-											"wallet",
-											"investment",
-										].map((type) => (
-											<TouchableOpacity
-												key={type}
-												style={[
-													styles.typeOption,
-													editForm.type === type && styles.typeOptionActive,
-												]}
-												onPress={() =>
-													setEditForm({
-														...editForm,
-														type: type as Account["type"],
-													})
-												}
-											>
-												<Ionicons
-													name={
-														type === "cash"
-															? "cash"
-															: type === "credit_card"
-																? "card"
-																: type === "investment"
-																	? "trending-up"
-																	: "wallet"
-													}
-													size={20}
-													color={editForm.type === type ? "#FFF" : theme.text}
-												/>
-												<Text
-													style={[
-														styles.typeOptionText,
-														editForm.type === type &&
-															styles.typeOptionTextActive,
-													]}
-												>
-													{type.replace("_", " ")}
-												</Text>
-											</TouchableOpacity>
-										))}
-									</View>
-								</View>
-								<View style={styles.formGroup}>
-									<Text style={styles.formLabel}>
-										{editForm.type === "credit_card"
-											? "Max Limit"
-											: "Current Balance"}
-									</Text>
-									<TextInput
-										style={styles.formInput}
-										value={editForm.balance}
-										onChangeText={(v) =>
-											setEditForm({ ...editForm, balance: v })
-										}
-										placeholder="0.00"
-										placeholderTextColor={theme.textMuted}
-										keyboardType={
-											Platform.OS === "ios" ? "decimal-pad" : "numeric"
-										}
-									/>
-									<View style={styles.colorSelector}>
-										{COLORS.map((color) => (
-											<TouchableOpacity
-												key={color}
-												style={[
-													styles.colorOption,
-													{ backgroundColor: color },
-													editForm.color === color && styles.colorOptionActive,
-												]}
-												onPress={() => setEditForm({ ...editForm, color })}
-											>
-												{editForm.color === color && (
-													<Ionicons name="checkmark" size={16} color="#FFF" />
-												)}
-											</TouchableOpacity>
-										))}
-									</View>
-								</View>
-								<AccountDigitsField
-									value={editForm.digits}
-									onChange={(digits) => setEditForm({ ...editForm, digits })}
-									theme={theme}
-									accountType={editForm.type}
-									groupStyle={styles.formGroup}
-									labelStyle={styles.formLabel}
-									inputStyle={styles.formInput}
-								/>
-								<TouchableOpacity
-									style={styles.submitButton}
-									onPress={handleSave}
-								>
-									<Text style={styles.submitButtonText}>Save</Text>
-								</TouchableOpacity>
-								<TouchableOpacity
-									style={[
-										styles.submitButton,
-										{ backgroundColor: theme.surface },
-									]}
-									onPress={() => setEditingAccount(null)}
-								>
-									<Text
-										style={[
-											styles.submitButtonText,
-											{ color: theme.textMuted },
-										]}
-									>
-										Cancel
-									</Text>
-								</TouchableOpacity>
-							</ScrollView>
-						</View>
-					</View>
-				</Modal>
-			)}
+			{sheets}
 		</ScrollView>
 	);
 }

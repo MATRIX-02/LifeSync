@@ -1,4 +1,5 @@
-# Regenerates every app icon from assets/images/logo-source.png.
+# Regenerates the two-leaf icons from assets/images/logo-source.png. The default
+# icon (the lotus) and its variants come from generate-bloom-icons.mjs.
 #
 #   python scripts/generate-icons.py
 #
@@ -9,16 +10,14 @@
 # APK, a JS reload won't change them.
 #
 # Outputs (assets/images/):
-#   icon.png, adaptive-icon.png, monochrome-icon.png, splash-icon.png,
-#   notification-icon.png, favicon.png     - the default icon, wired in app.json
 #   app-icons/<variant>.png                - iOS tile for each variant
 #   app-icons/<variant>-foreground.png     - Android adaptive foreground
 # The variants are what users pick in Settings > Appearance > App icon; they
-# must match ICON_VARIANTS in src/constants/appIcons.ts and the
+# must match ICON_VARIANTS in src/components/settings/AppIconPicker.tsx and the
 # expo-alternate-app-icons entry in app.json.
 
 import os
-from PIL import Image, ImageDraw
+from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 IMAGES = os.path.join(ROOT, "assets", "images")
@@ -31,9 +30,8 @@ MARK_REGION = (190, 200, 1065, 960)
 DEFAULT_BG = "#060F2B"
 MARK_SCALE = 0.60  # mark size on the full tile icon, as a share of its width
 ADAPTIVE_SCALE = 0.55  # Android crops to ~66%, keep the mark inside it
-SPLASH_SCALE = 0.75
 
-# Alternate icons (the default is the one above). name -> (tile colour, mark style: "color" | "white")
+# Further looks of the same mark. name -> (tile colour, mark style: "color" | "white")
 VARIANTS = {
 	"Light": ("#F4F7FB", "color"),
 	"Black": ("#000000", "color"),
@@ -91,17 +89,8 @@ def main():
 	mark = extract_mark(SOURCE)
 	print(f"mark {mark.size[0]}x{mark.size[1]}")
 
-	save(on_canvas(fit(mark, 1024 * MARK_SCALE), 1024, DEFAULT_BG), "icon.png")
-	save(on_canvas(fit(mark, 1024 * ADAPTIVE_SCALE), 1024), "adaptive-icon.png")
-	save(on_canvas(fit(white(mark), 1024 * ADAPTIVE_SCALE), 1024), "monochrome-icon.png")
-	save(on_canvas(fit(mark, 1024 * SPLASH_SCALE), 1024), "splash-icon.png")
-	# Android draws notification icons from the alpha channel only.
-	save(on_canvas(fit(white(mark), 84), 96), "notification-icon.png")
-	fav = on_canvas(fit(mark, 120), 192, DEFAULT_BG)
-	mask = Image.new("L", fav.size, 0)
-	ImageDraw.Draw(mask).rounded_rectangle((0, 0, 191, 191), 42, fill=255)
-	fav.putalpha(mask)
-	save(fav.resize((48, 48), Image.LANCZOS), "favicon.png")
+	save(on_canvas(fit(mark, 1024 * MARK_SCALE), 1024, DEFAULT_BG).convert("RGB"), "app-icons", "leaf.png")
+	save(on_canvas(fit(mark, 1024 * ADAPTIVE_SCALE), 1024), "app-icons", "leaf-foreground.png")
 
 	for name, (bg, style) in VARIANTS.items():
 		m = white(mark) if style == "white" else mark

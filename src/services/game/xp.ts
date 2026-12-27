@@ -24,7 +24,19 @@ export const XP = {
 	workoutsPerDay: 2,
 	/** Once per day with money tracked. */
 	moneyDay: 10,
+	/** Once per day with a quiet sitting. */
+	calmDay: 10,
+	/** +1 per quiet minute, up to this many a day. */
+	maxCalmMinutes: 20,
 } as const;
+
+/** XP for a day with `minutes` of sitting. */
+export const calmXp = (minutes: number) =>
+	minutes < 1 ? 0 : XP.calmDay + Math.min(XP.maxCalmMinutes, Math.floor(minutes));
+
+/** A shield is earned every 7 days of a streak and saves one missed day. */
+export const SHIELD_EVERY = 7;
+export const MAX_SHIELDS = 2;
 
 export const STAGES = [
 	{ id: 1, name: "Drifter", from: 1 },
@@ -169,6 +181,8 @@ export interface GameInput {
 	logs: HabitLog[];
 	workouts: { date: Date | string; duration?: number; isCompleted?: boolean }[];
 	transactions: { date: string }[];
+	/** Quiet sittings (see calmStore). */
+	sittings?: { date: string; minutes: number }[];
 	/** XP kept from habits that were deleted. */
 	bankedXp?: number;
 	now?: Date;
@@ -181,12 +195,37 @@ export interface GameProgress {
 	into: number;
 	need: number;
 	stage: (typeof STAGES)[number];
-	/** Days in a row with at least one habit or workout done. */
+	/** Days with at least one habit or workout done, in a row. Shields cover gaps. */
 	streak: number;
+	/** Missed days the streak can still survive. */
+	shields: number;
+	/** Every day (see dayNumber) with a habit or workout done. */
+	activeDays: Set<number>;
 	todayXp: number;
 	perHabit: Map<string, HabitToday>;
 	/** 0-100, from the last 30 days. */
 	stats: { strength: number; discipline: number; focus: number; wealth: number };
+}
+
+/** Shields are worked out from history like everything else, never stored. */
+function walkStreak(active: Set<number>, today: number) {
+	let streak = 0;
+	let shields = 0;
+	let first = Infinity;
+	for (const day of active) if (day < first) first = day;
+	for (let day = first; day <= today; day++) {
+		if (active.has(day)) {
+			streak++;
+			if (streak % SHIELD_EVERY === 0) shields = Math.min(MAX_SHIELDS, shields + 1);
+		} else if (day === today) {
+			// Today is still open.
+		} else if (shields > 0) {
+			shields--;
+		} else {
+			streak = 0;
+		}
+	}
+	return { streak, shields };
 }
 
 export function computeProgress({
@@ -194,6 +233,7 @@ export function computeProgress({
 	logs,
 	workouts,
 	transactions,
+	sittings = [],
 	bankedXp = 0,
 	now = new Date(),
 }: GameInput): GameProgress {
@@ -260,8 +300,15 @@ export function computeProgress({
 	let money30 = 0;
 	for (const day of moneyDays) if (day > today - 30) money30++;
 
-	let streak = 0;
-	for (let day = active.has(today) ? today : today - 1; active.has(day); day--) streak++;
+	// Quiet time earns XP but isn't part of the streak: it lives on one phone only.
+	const quiet = new Map<number, number>();
+	for (const s of sittings) {
+		const day = dayNumber(s.date);
+		if (day <= today) quiet.set(day, (quiet.get(day) ?? 0) + Math.max(0, s.minutes));
+	}
+	for (const minutes of quiet.values()) xp += calmXp(minutes);
+
+	const { streak, shields } = walkStreak(active, today);
 
 	let todayXp = 0;
 	for (const h of habits) {
@@ -278,6 +325,8 @@ export function computeProgress({
 		need,
 		stage: stageFor(level),
 		streak,
+		shields,
+		activeDays: active,
 		todayXp,
 		perHabit,
 		stats: {

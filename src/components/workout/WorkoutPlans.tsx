@@ -1,11 +1,15 @@
 // Workout Plans - Create and manage workout routines
 
+import { useIsBloom } from "@/src/context/gameStore";
+import { useOpenStyles } from "@/src/components/bloom/open";
 import { Alert } from "@/src/components/CustomAlert";
 import { SubscriptionCheckResult } from "@/src/components/PremiumFeatureGate";
 import { Theme } from "@/src/context/themeContext";
 import { useWorkoutStore } from "@/src/context/workoutStoreDB";
 import {
+	CORE_EXERCISES,
 	EXERCISE_DATABASE,
+	matchesExercise,
 	getExerciseById,
 	getExercisesByMuscle,
 	MUSCLE_GROUP_INFO,
@@ -32,6 +36,7 @@ import {
 	View,
 } from "react-native";
 import ExerciseDetailSheet from "./ExerciseDetailSheet";
+import { ExerciseThumb } from "../bloom/train/ExerciseRow";
 import SetFieldInput from "./SetFieldInput";
 import {
 	defaultSets,
@@ -96,7 +101,11 @@ export default function WorkoutPlans({
 	// Info sheet for exercises already in the plan (no "add" button).
 	const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
 
-	const styles = createStyles(theme);
+	const bloom = useIsBloom();
+	const styles = useOpenStyles(createStyles(theme), theme, {
+		open: ["emptyState"],
+		row: ["createButton", "planCard", "templateCard"],
+	});
 
 	const openCreateEditor = () => {
 		setPlanName("");
@@ -224,7 +233,7 @@ export default function WorkoutPlans({
 		const result = await suggestWorkoutPlan({
 			profile: fitnessProfile,
 			recentSessions: workoutSessions,
-			exercises: EXERCISE_DATABASE,
+			exercises: CORE_EXERCISES,
 			focusMuscle:
 				selectedMuscleFilter === "all" ? undefined : selectedMuscleFilter,
 		});
@@ -387,13 +396,7 @@ export default function WorkoutPlans({
 			: getExercisesByMuscle(selectedMuscleFilter);
 
 	const searchedExercises = searchQuery
-		? filteredExercises.filter(
-				(e) =>
-					e.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-					e.targetMuscles.some((m: MuscleGroup) =>
-						m.toLowerCase().includes(searchQuery.toLowerCase()),
-					),
-			)
+		? filteredExercises.filter((e) => matchesExercise(e, searchQuery))
 		: filteredExercises;
 
 	// (5) Narrow to exercises that match the user's goals and level.
@@ -1473,6 +1476,7 @@ export default function WorkoutPlans({
 													]}
 													onPress={() => toggleExerciseInPlan(item)}
 												>
+													{bloom && <ExerciseThumb id={item.id} />}
 													<View style={styles.exerciseInfo}>
 														<Text style={styles.exerciseName}>{item.name}</Text>
 														<View style={styles.exerciseMuscles}>
@@ -1603,7 +1607,7 @@ export default function WorkoutPlans({
 						key={plan.id}
 						style={[
 							styles.planCard,
-							plan.id === activePlanId && styles.planCardActive,
+							plan.id === activePlanId && !bloom && styles.planCardActive,
 						]}
 					>
 						<View style={styles.planHeader}>

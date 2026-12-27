@@ -1,5 +1,6 @@
 // Structured AI deep-dive renderer shared by every module's insights screen.
 
+import { useOpenStyles } from "@/src/components/bloom/open";
 import { Theme } from "@/src/context/themeContext";
 import {
 	ActionItem,
@@ -111,7 +112,7 @@ function Section({
 	children: React.ReactNode;
 	theme: Theme;
 }) {
-	const styles = createStyles(theme);
+	const styles = useOpenStyles(createStyles(theme), theme, { row: ["metricCard"] });
 	return (
 		<View style={styles.section}>
 			<View style={styles.sectionHeader}>
@@ -131,7 +132,7 @@ export default function DeepAnalysisView({
 	breakdownTitle = "Breakdown",
 	breakdownShareSuffix = "of total",
 }: Props) {
-	const styles = createStyles(theme);
+	const styles = useOpenStyles(createStyles(theme), theme, { row: ["metricCard"] });
 	const scoreTint = scoreColor(analysis.healthScore, theme);
 	const formatAmount = formatValue;
 
