@@ -76,6 +76,30 @@ export default function TransactionDetectionSettings({ visible, onClose, theme }
 		clearPending,
 	} = useTransactionDetectionStore();
 
+	/**
+	 * Prominent disclosure shown before each sensitive permission prompt, as
+	 * Google Play / Play Protect require: what is read, why, and what is kept.
+	 */
+	const discloseThen = (kind: "notifications" | "sms", grant: () => void) => {
+		const what =
+			kind === "sms"
+				? "LifeSync will read SMS messages in your inbox from the last 48 hours, and new SMS as they arrive."
+				: "LifeSync will be able to read the notifications on your phone while this access is on.";
+		Alert.alert(
+			kind === "sms" ? "Allow SMS access?" : "Allow notification access?",
+			`${what}\n\n` +
+				"Why: to spot bank, card and UPI payment alerts so you can log expenses with one tap.\n\n" +
+				"What happens to it: messages are checked on your phone. Anything that isn't a payment alert is ignored and never leaves your phone (a short log of recent alerts stays on the device for troubleshooting). " +
+				"For payment alerts, only the amount, merchant, date and last 4 account digits are kept - and they reach your LifeSync account only when you add the transaction. " +
+				"Message text is never uploaded, unless you separately turn on the optional AI reader, which sends masked unread bank SMS to an AI service.\n\n" +
+				"You can turn this off at any time here or in Android settings.",
+			[
+				{ text: "Decline", style: "cancel" },
+				{ text: "Continue", onPress: grant },
+			],
+		);
+	};
+
 	const [links, setLinks] = useState<Record<string, string>>({});
 	const [seen, setSeen] = useState<SeenAlert[]>([]);
 	const [scanning, setScanning] = useState(false);
@@ -290,7 +314,9 @@ export default function TransactionDetectionSettings({ visible, onClose, theme }
 							title="Notification access"
 							description="Live detection from bank SMS, UPI apps and bank apps, even with LifeSync closed"
 							granted={notificationAccess}
-							onGrant={() => void requestNotificationAccess()}
+							onGrant={() =>
+								discloseThen("notifications", () => void requestNotificationAccess())
+							}
 						/>
 						<View style={styles.divider} />
 						<AccessRow
@@ -298,7 +324,7 @@ export default function TransactionDetectionSettings({ visible, onClose, theme }
 							title="SMS access"
 							description="Catches up on bank SMS you missed (phone off, alert swiped away)"
 							granted={smsAccess}
-							onGrant={() => void requestSmsAccess()}
+							onGrant={() => discloseThen("sms", () => void requestSmsAccess())}
 						/>
 					</View>
 					{!notificationAccess && (
