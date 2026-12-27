@@ -4,6 +4,7 @@ import { Stage3D } from "@/src/components/exercise3d/Stage3D";
 import SetFieldInput from "@/src/components/workout/SetFieldInput";
 import { BLOOM_DISPLAY } from "@/src/constants/bloomFonts";
 import { SCENES } from "@/src/constants/scenes";
+import { react } from "@/src/context/reactionStore";
 import { useColors } from "@/src/context/themeContext";
 import { useWorkoutStore } from "@/src/context/workoutStoreDB";
 import type { WorkoutExercise, WorkoutSession, WorkoutSet } from "@/src/context/workoutStoreDB/types";
@@ -20,6 +21,7 @@ import Animated, { Easing, FadeIn, LinearTransition, ReduceMotion, useAnimatedSt
 import { initialWindowMetrics } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { BodyModel, Heat } from "../body/BodyModel";
+import { MyCharacterAvatar } from "../CharacterArt";
 import { Doors } from "../open";
 import { Sheet } from "../world/Sheet";
 import { ExercisePicker } from "./ExercisePicker";
@@ -123,6 +125,9 @@ export function BloomWorkout(p: Props) {
 		Keyboard.dismiss();
 		setOpenSet(null);
 		p.onCheck(e.id, s.id, done);
+		if (done === s.completed) return;
+		// The last set of the exercise gets the big one.
+		react(!done ? "calm" : e.sets.every((x) => x === s || x.completed) ? "joy" : "happy");
 	};
 
 	return (
@@ -274,6 +279,9 @@ function Stage({ height, top, name, elapsed, exercise, small, onInfo, onLeave, o
 				<Pressable onPress={onLeave} style={styles.close} accessibilityRole="button" accessibilityLabel="Leave the workout">
 					<Ionicons name="close" size={27} color="#FFFFFF" />
 				</Pressable>
+				<View style={{ marginRight: 12 }}>
+					<MyCharacterAvatar size={46} />
+				</View>
 				<View style={{ flex: 1 }}>
 					<Text style={styles.time} accessibilityLabel={`${elapsed} so far`}>
 						{elapsed}

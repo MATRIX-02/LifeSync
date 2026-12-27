@@ -1,22 +1,26 @@
 import { PressableScale } from "@/src/components/PressableScale";
+import type { CharacterId } from "@/src/constants/characters";
 import { useDayPart } from "@/src/constants/scenes";
 import { useLeagueStore } from "@/src/context/leagueStore";
 import { useMoments } from "@/src/context/momentStore";
+import type { Mood } from "@/src/context/reactionStore";
 import { useColors } from "@/src/context/themeContext";
 import { useGameProgress } from "@/src/hooks/useGameProgress";
-import { XP } from "@/src/services/game/xp";
+import { dayNumber, StageId, XP } from "@/src/services/game/xp";
 import { TIERS } from "@/src/services/leagueService";
 import { Habit } from "@/src/types";
 import { readableOn } from "@/src/utils/color";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useIsFocused } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import { Image, ImageSourcePropType, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeInDown, ReduceMotion, SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { XpBar } from "../BloomHero";
 import { ART_RATIO } from "../CharacterArt";
 import { LeagueCrest } from "../LeagueCrest";
+import { LivingCharacter, useNear } from "../LivingCharacter";
 import { LotusBloom } from "../LotusBloom";
 import { World } from "../world/World";
 import { XpGuide } from "../XpGuide";
@@ -88,6 +92,10 @@ export function BloomHabits({ firstName, habits, progress, onToggle, onOpen, onH
 		wasLeft.current = todayLeft;
 	}, [habits, show, todayLeft, todayTally.due]);
 
+	// Pleased once the day is done; uneasy late in the evening with a streak about to break.
+	const rest: Mood =
+		todayTally.due > 0 && todayLeft === 0 ? "happy" : now.getHours() >= 21 && game.streak > 0 && !game.activeDays.has(dayNumber(now)) ? "worry" : "calm";
+
 	const story =
 		habits.length === 0
 			? "Nothing here yet."
@@ -121,7 +129,7 @@ export function BloomHabits({ firstName, habits, progress, onToggle, onOpen, onH
 				}
 				stage={(scroll) => (
 					<>
-						<Figure scroll={scroll} art={game.art} id={`${game.character.id}-${game.stage.id}`} />
+						<Figure scroll={scroll} character={game.character.id} stage={game.stage.id} rest={rest} />
 						<Shade width={width} />
 						<View style={[styles.badges, { bottom: habits.length ? STRIP + HILL + 14 : 74 }]}>
 							<Streak days={game.streak} shields={game.shields} onPress={() => setGuide(true)} />
@@ -221,13 +229,15 @@ function Shore({ width: w, ground }: { width: number; ground: string }) {
 }
 
 /** Stands on the near bank and moves slower than the page. */
-function Figure({ scroll, art, id }: { scroll: SharedValue<number>; art: ImageSourcePropType; id: string }) {
+function Figure({ scroll, character, stage, rest }: { scroll: SharedValue<number>; character: CharacterId; stage: StageId; rest: Mood }) {
 	const { width } = useWindowDimensions();
+	const focused = useIsFocused();
+	const near = useNear(scroll, 130);
 	const style = useAnimatedStyle(() => ({ transform: [{ translateY: Math.max(0, scroll.value) * 0.18 }] }));
 	return (
-		<Animated.View style={[{ position: "absolute", bottom: 0, right: -8, width: ART_H * ART_RATIO, height: ART_H, maxWidth: width * 0.62 }, style]} pointerEvents="none">
-			<Animated.View key={id} entering={FadeInDown.duration(480).reduceMotion(ReduceMotion.System)}>
-				<Image source={art} style={{ width: ART_H * ART_RATIO, height: ART_H }} />
+		<Animated.View style={[{ position: "absolute", bottom: 0, right: -8, width: ART_H * ART_RATIO, height: ART_H, maxWidth: width * 0.62 }, style]} pointerEvents="box-none">
+			<Animated.View key={`${character}-${stage}`} pointerEvents="box-none" entering={FadeInDown.duration(480).reduceMotion(ReduceMotion.System)}>
+				<LivingCharacter character={character} stage={stage} height={ART_H} rest={rest} active={focused && near} stands touchable label="Your character" />
 			</Animated.View>
 		</Animated.View>
 	);

@@ -1,5 +1,6 @@
 import { useFinanceStore } from "@/src/context/financeStoreDB";
 import { useMoments } from "@/src/context/momentStore";
+import { react } from "@/src/context/reactionStore";
 import { judgeSpend, monthMoney } from "@/src/services/game/money";
 import type { Transaction } from "@/src/types/finance";
 
@@ -14,6 +15,7 @@ export function playMoneyMoment(
 	const month = monthMoney(transactions, budgets);
 
 	if (saved.type === "income") {
+		react("joy");
 		show({
 			kind: "income",
 			amount: `+${money(saved.amount)}`,
@@ -22,11 +24,13 @@ export function playMoneyMoment(
 		return;
 	}
 	if (saved.type !== "expense") {
+		react("calm");
 		show({ kind: "spent", line: `${money(saved.amount)} moved` });
 		return;
 	}
 
 	const verdict = judgeSpend(saved as Transaction, transactions, budgets);
+	react(verdict.kind === "fine" ? "calm" : verdict.kind === "near" ? "worry" : "sad");
 	const left = month.source === "none" ? null : month.left;
 	const daily = month.perDay > 0 ? `About ${money(month.perDay)} a day keeps the rest of the month on track.` : "Try to pause extra spending until next month.";
 	if (verdict.kind === "over") {

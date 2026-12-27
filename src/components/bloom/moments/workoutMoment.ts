@@ -1,4 +1,5 @@
 import { useMoments } from "@/src/context/momentStore";
+import { react } from "@/src/context/reactionStore";
 import { useWorkoutStore } from "@/src/context/workoutStoreDB";
 import { muscleHeat, recentSessions } from "@/src/services/game/training";
 import { XP } from "@/src/services/game/xp";
@@ -11,6 +12,7 @@ export function playWorkoutMoment(id: string) {
 	const minutes = Math.max(0, Math.round(session.duration ?? 0));
 	// Only the first two workouts a day earn XP.
 	const counts = recentSessions(workoutSessions, 1).length <= XP.workoutsPerDay;
+	react("joy");
 	useMoments.getState().show({
 		kind: "workout",
 		name: session.name,

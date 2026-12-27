@@ -3,11 +3,12 @@ import { useAuthStore } from "@/src/context/authStore";
 import { Theme, useColors } from "@/src/context/themeContext";
 import { STAGES, StageId } from "@/src/services/game/xp";
 import React, { useMemo } from "react";
-import { Image, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, ReduceMotion } from "react-native-reanimated";
 import { PressableScale } from "@/src/components/PressableScale";
 import { FadeOut } from "./BloomHero";
 import { ART_RATIO, CharacterAvatar } from "./CharacterArt";
+import { LivingCharacter } from "./LivingCharacter";
 import { LotusBloom } from "./LotusBloom";
 
 const SHADES = [0, 1, 2, 3, 4, 5, 6];
@@ -46,7 +47,7 @@ export function CharacterPicker({
 					entering={FadeInDown.duration(320).reduceMotion(ReduceMotion.System)}
 					style={{ position: "absolute", bottom: 0, left: (width - art * ART_RATIO) / 2 }}
 				>
-					<Image source={character.art[stage]} style={{ width: art * ART_RATIO, height: art }} />
+					<LivingCharacter character={value} stage={stage} height={art} listens={false} play={{ mood: "happy", key: value, delay: 340 }} touchable label={character.label} />
 				</Animated.View>
 				<FadeOut color={theme.background} from={0.76} />
 			</View>

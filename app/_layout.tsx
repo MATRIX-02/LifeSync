@@ -26,6 +26,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import AnnouncementModal from "@/src/components/AnnouncementModal";
 import { DesignChooser } from "@/src/components/bloom/DesignChooser";
+import { CharacterPeek } from "@/src/components/bloom/CharacterPeek";
 import { Moments } from "@/src/components/bloom/moments/Moments";
 import { LevelUpOverlay } from "@/src/components/bloom/LevelUpOverlay";
 import { AlertProvider } from "@/src/components/CustomAlert";
@@ -185,6 +186,7 @@ export default function RootLayout() {
 						<RootLayoutNav onReady={setReady} />
 						<UpdateProgressSheet />
 						<AnnouncementModal />
+						<CharacterPeek />
 						<Moments />
 						<LevelUpOverlay />
 						<LeagueSync />

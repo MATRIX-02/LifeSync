@@ -3,6 +3,7 @@
  */
 import { create } from "zustand";
 import { supabase as supabaseClient } from "../../config/supabase";
+import { react } from "@/src/context/reactionStore";
 import { fetchAllRows } from "../../services/fetchAllRows";
 import {
 	generateId,
@@ -162,6 +163,8 @@ const moveGoalMoney = async (
 		);
 	}
 	set(next);
+	// Saving feels good, reaching the goal better; taking it back out is a worry.
+	react(moved < 0 ? "worry" : goal.currentAmount >= goal.targetAmount ? "joy" : "happy");
 	return true;
 };
 

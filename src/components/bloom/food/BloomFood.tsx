@@ -2,6 +2,7 @@ import { Alert } from "@/src/components/CustomAlert";
 import { PressableScale } from "@/src/components/PressableScale";
 import type { SubTab } from "@/src/components/workout/nutriplan/types";
 import { BLOOM_DISPLAY } from "@/src/constants/bloomFonts";
+import { react } from "@/src/context/reactionStore";
 import { useColors } from "@/src/context/themeContext";
 import type { FoodItem, MealType } from "@/src/types/nutrition";
 import { tick } from "@/src/utils/haptic";
@@ -80,6 +81,9 @@ export function BloomFood(p: Props) {
 	const drink = async (ml: number) => {
 		tick();
 		await p.onWater(ml);
+		// The glass that reaches the goal is worth more than the ones before it.
+		const goal = s.waterGoal;
+		react(goal > 0 && p.water < goal && p.water + ml >= goal ? "joy" : p.water + ml < goal ? "happy" : "calm");
 		setAdded(ml);
 		if (timer.current) clearTimeout(timer.current);
 		timer.current = setTimeout(() => setAdded(null), 5000);
@@ -87,6 +91,7 @@ export function BloomFood(p: Props) {
 	const undo = async () => {
 		setAdded(null);
 		await p.onUndoWater();
+		react("calm");
 	};
 
 	const title = p.fast

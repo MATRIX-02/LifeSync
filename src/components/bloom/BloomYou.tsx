@@ -1,13 +1,15 @@
 import { CalmDoor } from "./calm/CalmDoor";
 import { PressableScale } from "@/src/components/PressableScale";
+import type { CharacterId } from "@/src/constants/characters";
 import { useTheme } from "@/src/context/themeContext";
 import { useGameProgress } from "@/src/hooks/useGameProgress";
-import { nextStage, STAGES } from "@/src/services/game/xp";
+import { nextStage, StageId, STAGES } from "@/src/services/game/xp";
 import { mix } from "@/src/utils/color";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useIsFocused } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import { Image, ImageSourcePropType, StyleSheet, Switch, Text, useWindowDimensions, View } from "react-native";
+import { StyleSheet, Switch, Text, useWindowDimensions, View } from "react-native";
 import Animated, { SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import Svg, { G, Path } from "react-native-svg";
 import { XpBar } from "./BloomHero";
@@ -15,6 +17,7 @@ import { ART_RATIO, CharacterAvatar } from "./CharacterArt";
 import { CharacterSheet } from "./DesignChooser";
 import { Journey } from "./Journey";
 import { LeagueCard } from "./LeagueCard";
+import { LivingCharacter, useNear } from "./LivingCharacter";
 import { petalPath } from "./LotusBloom";
 import { Head } from "./train/BloomTrain";
 import { World } from "./world/World";
@@ -37,7 +40,7 @@ interface Props {
 export function BloomYou({ name, admin, onEdit, onBody, onSignOut }: Props) {
 	const { theme, isDark, toggleTheme } = useTheme();
 	const router = useRouter();
-	const { level, into, need, stage, stats, art, character, streak, shields } = useGameProgress();
+	const { level, into, need, stage, stats, character, streak, shields } = useGameProgress();
 	const next = nextStage(level);
 	const [guide, setGuide] = useState(false);
 	const [picking, setPicking] = useState(false);
@@ -66,7 +69,7 @@ export function BloomYou({ name, admin, onEdit, onBody, onSignOut }: Props) {
 				height={SCENE_H}
 				title={name}
 				subtitle={`Level ${level} ${stage.name}${streak > 0 ? `, ${streak} ${streak === 1 ? "day" : "days"} in a row` : ""}${shields ? `, ${shields} ${shields === 1 ? "shield" : "shields"}` : ""}`}
-				stage={(scroll) => <Hero scroll={scroll} art={art} label={`Your character, ${stage.name}`} />}
+				stage={(scroll) => <Hero scroll={scroll} character={character.id} stage={stage.id} label={`Your character, ${stage.name}`} />}
 			>
 				<View style={{ paddingHorizontal: 20 }}>
 					<XpBar into={into} need={need} theme={theme} />
@@ -161,12 +164,14 @@ export function BloomYou({ name, admin, onEdit, onBody, onSignOut }: Props) {
 	);
 }
 
-function Hero({ scroll, art, label }: { scroll: SharedValue<number>; art: ImageSourcePropType; label: string }) {
+function Hero({ scroll, character, stage, label }: { scroll: SharedValue<number>; character: CharacterId; stage: StageId; label: string }) {
 	const { width } = useWindowDimensions();
+	const focused = useIsFocused();
+	const near = useNear(scroll, 230);
 	const style = useAnimatedStyle(() => ({ transform: [{ translateY: Math.max(0, scroll.value) * 0.2 }] }));
 	return (
 		<Animated.View style={[{ position: "absolute", bottom: 0, left: (width - ART_H * ART_RATIO) / 2 }, style]}>
-			<Image source={art} style={{ width: ART_H * ART_RATIO, height: ART_H }} accessibilityLabel={label} />
+			<LivingCharacter key={`${character}-${stage}`} character={character} stage={stage} height={ART_H} active={focused && near} stands touchable label={label} />
 		</Animated.View>
 	);
 }

@@ -2,27 +2,27 @@ import { BLOOM_DISPLAY } from "@/src/constants/bloomFonts";
 import { Theme, useColors } from "@/src/context/themeContext";
 import { useGameProgress } from "@/src/hooks/useGameProgress";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import React, { useEffect, useMemo, useRef } from "react";
-import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import React, { useEffect, useMemo } from "react";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
 	FadeInDown,
 	ReduceMotion,
 	useAnimatedStyle,
 	useSharedValue,
-	withSequence,
 	withSpring,
 } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useLeagueStore } from "@/src/context/leagueStore";
 import { TIERS } from "@/src/services/leagueService";
+import { useIsFocused } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import { ART_RATIO } from "./CharacterArt";
 import { LeagueCrest } from "./LeagueCrest";
+import { LivingCharacter } from "./LivingCharacter";
 import { LotusBloom, Petal } from "./LotusBloom";
 
 const HEIGHT = 268;
 const ART_HEIGHT = 246;
-const SPRING = { damping: 14, stiffness: 220, mass: 1, reduceMotion: ReduceMotion.System };
 
 /** Fades artwork into whatever colour is behind it. */
 export function FadeOut({ color, from = 0.7 }: { color: string; from?: number }) {
@@ -64,20 +64,10 @@ export function XpBar({ into, need, theme }: { into: number; need: number; theme
 export function BloomHero({ petals, onPress }: { petals: Petal[]; onPress: () => void }) {
 	const theme = useColors();
 	const { width } = useWindowDimensions();
-	const { level, into, need, stage, streak, todayXp, art, character } = useGameProgress();
+	const { level, into, need, stage, streak, todayXp, character } = useGameProgress();
 	const s = useMemo(() => createStyles(theme), [theme]);
 
-	// The character reacts when a petal opens.
-	const open = petals.reduce((n, p) => n + p.progress, 0);
-	const previous = useRef(open);
-	const pop = useSharedValue(1);
-	useEffect(() => {
-		if (open > previous.current) {
-			pop.value = withSequence(withSpring(1.035, { ...SPRING, stiffness: 500 }), withSpring(1, SPRING));
-		}
-		previous.current = open;
-	}, [open, pop]);
-	const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
+	const focused = useIsFocused();
 
 	const left = need - into;
 	const finished = petals.filter((p) => p.progress >= 1).length;
@@ -96,8 +86,8 @@ export function BloomHero({ petals, onPress }: { petals: Petal[]; onPress: () =>
 					length={Math.min(HEIGHT - 6, width * 0.68)}
 					ground={theme.background}
 				/>
-				<Animated.View
-					style={[s.art, { left: (width - ART_HEIGHT * ART_RATIO) / 2 }, popStyle]}
+				<View
+					style={[s.art, { left: (width - ART_HEIGHT * ART_RATIO) / 2 }]}
 					pointerEvents="none"
 				>
 					{/* Keyed so a new stage or look makes an entrance. */}
@@ -105,9 +95,9 @@ export function BloomHero({ petals, onPress }: { petals: Petal[]; onPress: () =>
 						key={`${character.id}-${stage.id}`}
 						entering={FadeInDown.duration(420).reduceMotion(ReduceMotion.System)}
 					>
-						<Image source={art} style={{ width: ART_HEIGHT * ART_RATIO, height: ART_HEIGHT }} />
+						<LivingCharacter character={character.id} stage={stage.id} height={ART_HEIGHT} active={focused} stands />
 					</Animated.View>
-				</Animated.View>
+				</View>
 				<FadeOut color={theme.background} from={0.74} />
 				<View style={s.pills} pointerEvents="box-none">
 					<View style={s.side}>

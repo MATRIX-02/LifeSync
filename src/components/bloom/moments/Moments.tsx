@@ -1,5 +1,7 @@
 import { BLOOM_DISPLAY } from "@/src/constants/bloomFonts";
 import { useIsBloom } from "@/src/context/gameStore";
+import type { Mood } from "@/src/context/reactionStore";
+import { useGameProgress } from "@/src/hooks/useGameProgress";
 import { Moment, useMoments } from "@/src/context/momentStore";
 import { Theme, useColors } from "@/src/context/themeContext";
 import { useWorkoutStore } from "@/src/context/workoutStoreDB";
@@ -26,7 +28,9 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import { BodyModel, Heat } from "../body/BodyModel";
+import { ART_RATIO } from "../CharacterArt";
 import { petalPath } from "../LotusBloom";
+import { LivingCharacter } from "../LivingCharacter";
 import { Water } from "../world/Water";
 
 const REDUCE = ReduceMotion.System;
@@ -80,6 +84,22 @@ export function Moments() {
 const Words = ({ children, delay = 260 }: { children: ReactNode; delay?: number }) => (
 	<Animated.View entering={FadeInDown.delay(delay).springify().damping(20).stiffness(170).reduceMotion(REDUCE)}>{children}</Animated.View>
 );
+
+/** You, in the middle of it. Rises from the foot of the screen and keeps the feeling until it closes. */
+function You({ mood, height, left, delay = 240 }: { mood: Mood; height: number; left?: number; delay?: number }) {
+	const { width } = useWindowDimensions();
+	const { character, stage } = useGameProgress();
+	return (
+		<Animated.View
+			entering={SlideInDown.delay(delay).springify().damping(25).stiffness(150).reduceMotion(REDUCE)}
+			// Its painted lower edge fades out, so that part stays below the screen.
+			style={{ position: "absolute", bottom: -height * 0.2, left: left ?? (width - height * ART_RATIO) / 2 }}
+			pointerEvents="none"
+		>
+			<LivingCharacter character={character.id} stage={stage.id} height={height} rest={mood} listens={false} play={{ mood, key: mood, delay: delay + 420 }} hop={0.55} />
+		</Animated.View>
+	);
+}
 
 /* ---------- Everyday spending: one drop on the water ---------- */
 
@@ -156,7 +176,8 @@ function Income({ amount, line, theme }: Extract<Moment, { kind: "income" }> & {
 			<Animated.View style={[{ position: "absolute", left: 0, right: 0, bottom: 0, top: height * 0.42 }, level]}>
 				<Water width={width} color={deep} back={theme.success} />
 			</Animated.View>
-			<View style={[styles.words, { top: height * 0.5 }]} pointerEvents="none">
+			<You mood="joy" height={height * 0.42} />
+			<View style={[styles.words, { top: height * 0.47 }]} pointerEvents="none">
 				<Words delay={420}>
 					<Text style={styles.huge} numberOfLines={1} adjustsFontSizeToFit>
 						{amount}
@@ -209,7 +230,7 @@ function Drain({ kind, title, line, tip, theme }: Extract<Moment, { kind: "over"
 	const petals = mix(tone, "#7A6A72", over ? 0.45 : 0.1);
 	return (
 		<View style={[StyleSheet.absoluteFill, { backgroundColor: mix(tone, "#0B0710", 0.88) + "F2" }]}>
-			<Animated.View style={[{ position: "absolute", top: 0, left: width / 2, width: 0, height: 0 }, flower]}>
+			<Animated.View style={[{ position: "absolute", top: 0, left: width * 0.24, width: 0, height: 0 }, flower]}>
 				{[-62, 62, -34, 34, 0].map((a) => (
 					<View key={a} style={{ position: "absolute", bottom: -10 }}>
 						<Wilt angle={a} t={t} color={mix(petals, "#000000", Math.abs(a) / 180)} length={104} />
@@ -219,6 +240,7 @@ function Drain({ kind, title, line, tip, theme }: Extract<Moment, { kind: "over"
 			<Animated.View style={[{ position: "absolute", left: 0, right: 0, top: 0, height }, level]}>
 				<Water width={width} color={mix(tone, "#120A14", 0.72)} back={mix(tone, "#120A14", 0.4)} />
 			</Animated.View>
+			<You mood={over ? "sad" : "worry"} height={height * 0.46} left={width - height * 0.46 * ART_RATIO + 14} />
 			<View style={[styles.words, { top: height * 0.14 }]} pointerEvents="none">
 				<Words>
 					<Text style={[styles.big, { color: "#FFFFFF" }]}>{title}</Text>
@@ -256,11 +278,11 @@ function BigPetal({ index, count, color, length }: { index: number; count: numbe
 
 function FullBloom({ colors, xp, theme }: Extract<Moment, { kind: "bloom" }> & { theme: Theme }) {
 	const { width, height } = useWindowDimensions();
-	const length = Math.min(width * 0.44, 190);
+	const length = Math.min(width * 0.42, height * 0.2, 180);
 	const ring = (n: number) => Array.from({ length: n }, (_, i) => colors[i % colors.length] ?? theme.primary);
 	return (
 		<View style={[StyleSheet.absoluteFill, { backgroundColor: "#080D20EE" }]}>
-			<View style={{ position: "absolute", left: width / 2, top: height * 0.4 }}>
+			<View style={{ position: "absolute", left: width / 2, top: height * 0.28 }}>
 				{ring(Math.max(9, Math.min(14, colors.length))).map((c, i, a) => (
 					<BigPetal key={`o${i}`} index={i} count={a.length} color={c} length={length} />
 				))}
@@ -269,7 +291,7 @@ function FullBloom({ colors, xp, theme }: Extract<Moment, { kind: "bloom" }> & {
 				))}
 				<View style={{ position: "absolute", left: -20, top: -20, width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFD65C" }} />
 			</View>
-			<View style={[styles.words, { top: height * 0.4 + length + 26 }]} pointerEvents="none">
+			<View style={[styles.words, { top: height * 0.28 + length + 20 }]} pointerEvents="none">
 				<Words delay={560}>
 					<Text style={styles.huge}>Full bloom</Text>
 				</Words>
@@ -277,6 +299,7 @@ function FullBloom({ colors, xp, theme }: Extract<Moment, { kind: "bloom" }> & {
 					<Text style={styles.line}>Every habit done today. +{xp} XP</Text>
 				</Words>
 			</View>
+			<You mood="joy" height={height * 0.41} delay={420} />
 		</View>
 	);
 }
@@ -340,6 +363,7 @@ function Finished({ name, minutes, sets, volume, heat, xp, theme }: Extract<Mome
 					<Text style={styles.hint}>Tap to continue</Text>
 				</Words>
 			</View>
+			<You mood="joy" height={height * 0.33} delay={1150} />
 			{[theme.primary, theme.warning, theme.error].map((c, i) => (
 				<Cut key={i} index={i} color={c} width={width} height={height} />
 			))}

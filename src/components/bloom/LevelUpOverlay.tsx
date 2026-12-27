@@ -12,6 +12,7 @@ import Animated, { FadeIn, FadeInDown, FadeOut as Fade, ReduceMotion, ZoomIn } f
 import { PressableScale } from "@/src/components/PressableScale";
 import { FadeOut } from "./BloomHero";
 import { ART_RATIO } from "./CharacterArt";
+import { LivingCharacter } from "./LivingCharacter";
 import { LotusBloom } from "./LotusBloom";
 
 /**
@@ -110,9 +111,15 @@ function Celebration({
 						exiting={Fade.duration(180)}
 						style={[s.art, { left: (width - artHeight * ART_RATIO) / 2 }]}
 					>
-						<Image
-							source={character.art[shown.id]}
-							style={{ width: artHeight * ART_RATIO, height: artHeight }}
+						<LivingCharacter
+							character={character.id}
+							stage={shown.id}
+							height={artHeight}
+							rest={shown === stage ? "happy" : "calm"}
+							listens={false}
+							play={!evolved || shown === stage ? { mood: "joy", key: shown.id, delay: evolved ? 260 : 700 } : undefined}
+							touchable
+							label={`Your character, ${shown.name}`}
 						/>
 					</Animated.View>
 					<FadeOut color={theme.background} from={0.76} />

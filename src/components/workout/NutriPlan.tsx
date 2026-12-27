@@ -8,6 +8,7 @@ import { FastingPage, FoodInsightsPage, GutPage, WaterPage } from "@/src/compone
 import { Alert } from "@/src/components/CustomAlert";
 import { supabase } from "@/src/config/supabase";
 import { useAuthStore } from "@/src/context/authStore";
+import { react } from "@/src/context/reactionStore";
 import { useNutritionStore } from "@/src/context/nutritionStoreDB";
 import { Theme } from "@/src/context/themeContext";
 import { getFoodRecommendations, searchFoods } from "@/src/data/mealDatabase";
@@ -864,6 +865,8 @@ export default function NutriPlan({ theme, part, onPart, nav }: NutriPlanProps) 
 			nutrition: nutrition as any,
 			notes: mealNotes,
 		} as any);
+		const goal = dailySummary.calorieGoal;
+		react(goal > 0 && dailySummary.totalCalories + nutrition.calories > goal * 1.1 ? "worry" : "happy");
 
 		setSelectedFoods([]);
 		setMealNotes("");

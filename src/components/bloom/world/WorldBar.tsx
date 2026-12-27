@@ -23,7 +23,8 @@ import Svg, { Path } from "react-native-svg";
 import { MyCharacterAvatar } from "../CharacterArt";
 import { petalPath } from "../LotusBloom";
 
-const HEIGHT = 62;
+export const BAR_HEIGHT = 62;
+const HEIGHT = BAR_HEIGHT;
 const PETAL_W = 54;
 const PETAL_L = 176;
 const SPRING = { damping: 17, stiffness: 240, mass: 1, reduceMotion: ReduceMotion.System };
@@ -34,6 +35,9 @@ const PLACES = [
 	{ path: "/finance", route: "/(tabs)/finance", module: "finance", label: "Money", icon: "wallet" },
 ] as const;
 const CALM = { path: "/calm", route: "/(tabs)/calm", module: null, label: "Calm", icon: "flower" } as const;
+
+/** The pages the bar stays on. */
+export const hasBar = (pathname: string) => ["/profile", CALM.path].includes(pathname) || PLACES.some((p) => p.path === pathname);
 
 /**
  * One bar for the whole app: the modules in the order set in Settings, you, and
@@ -71,7 +75,7 @@ export function WorldBar() {
 	const rank = (module: string) => order.indexOf(module as any);
 	const on = PLACES.filter((p) => enabled.includes(p.module)).sort((a, b) => rank(a.module) - rank(b.module));
 	const places = on.length % 2 ? on : [...on, CALM];
-	const visible = ["/profile", CALM.path].includes(pathname) || PLACES.some((p) => p.path === pathname);
+	const visible = hasBar(pathname);
 
 	const add = [
 		{ key: "habit", module: "habits", label: "Habit", icon: "leaf", color: theme.primary, run: () => (setIntent("habit"), router.navigate("/(tabs)" as any)) },
