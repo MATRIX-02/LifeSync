@@ -30,7 +30,7 @@ import { CharacterPeek } from "@/src/components/bloom/CharacterPeek";
 import { Moments } from "@/src/components/bloom/moments/Moments";
 import { LevelUpOverlay } from "@/src/components/bloom/LevelUpOverlay";
 import { AlertProvider } from "@/src/components/CustomAlert";
-import { OpeningScreen } from "@/src/components/OpeningScreen";
+import { OpeningScreen, OpeningStill } from "@/src/components/OpeningScreen";
 import { SafeAreaFrame } from "@/src/components/SafeAreaFrame";
 import { SyncStatusBanner } from "@/src/components/SyncStatusBanner";
 import { isSupabaseConfigured } from "@/src/config/supabase";
@@ -51,6 +51,7 @@ import { useWidgetSync } from "@/src/widgets/widgetSync";
 import { AudioService } from "@/src/services/audioService";
 import { NotificationService } from "@/src/services/notificationService";
 import { ensureUpdateChannel, installUpdate } from "@/src/services/appUpdateService";
+import { useAutoUpdate } from "@/src/hooks/useAutoUpdate";
 import { UpdateProgressSheet } from "@/src/components/UpdateProgressSheet";
 
 export {
@@ -76,6 +77,7 @@ export default function RootLayout() {
 	// Wait for the saved design too, or Bloom users see a flash of Classic.
 	const designLoaded = useGameStore((s) => s.hydrated);
 	const loaded = fontsLoaded && designLoaded;
+	const switching = useAutoUpdate();
 
 	// Expo Router uses Error Boundaries to catch errors in the navigation tree.
 	useEffect(() => {
@@ -167,8 +169,8 @@ export default function RootLayout() {
 		})();
 	}, [notificationsPermitted, habitsHasLoaded]);
 
-	if (!loaded) {
-		return null;
+	if (!loaded || switching) {
+		return <OpeningStill />;
 	}
 
 	return (

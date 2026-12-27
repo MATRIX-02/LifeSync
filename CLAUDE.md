@@ -142,6 +142,7 @@ Tag-driven: pushing to `main` releases nothing. `npm run release -- patch|minor|
 
 - `plugins/withFreshUpdatesResources.js` must stay: without it an incremental release build keeps an old asset list, and the app stops at launch on the first new font. Debug builds don't show it, so open the release APK once before publishing.
 - Over-the-air updates: `node scripts/ota.mjs --message "..."`, not `npm run ota` (EAS refuses more than 1,000 files). Don't touch `scripts` in `package.json` between APKs: it changes the fingerprint and the update reaches nobody.
+- `useAutoUpdate` fetches and switches to over-the-air updates. It never switches on leaving the app (photo picker, Google sign-in and UPI leave it too), during a workout or after typing; a screen with something to lose calls `useHoldUpdate()`.
 - Never build a release with the debug key - it can't install over existing installs. The workflow refuses to.
 - Release notes are for users: plain language, grouped by module, no file paths.
 - `EXPO_PUBLIC_*` values ship inside the APK. Never put a server secret in one.

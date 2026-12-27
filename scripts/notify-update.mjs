@@ -6,6 +6,8 @@
 //   npm run notify-update                 version from app.json
 //   npm run notify-update -- 1.4.3        explicit version
 //   npm run notify-update -- --dry-run    count recipients, send nothing
+//   npm run notify-update -- --ota        after an over-the-air update: asks
+//                                         people to press Check for updates
 //
 // Needs SUPABASE_SERVICE_ROLE_KEY, the secret key (reads every profile's token, past RLS) in
 // the environment or in .env.release.local (gitignored). It is a server
@@ -20,6 +22,7 @@ const REPO = "MATRIX-02/LifeSync";
 
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
+const ota = args.includes("--ota");
 
 const fail = (msg) => {
 	console.error(`\n✖ ${msg}\n`);
@@ -84,7 +87,7 @@ for (let from = 0; ; from += 1000) {
 	if (rows.length < 1000) break;
 }
 
-console.log(`LifeSync ${version} → ${tokens.size} device(s)\n  ${apkUrl}`);
+console.log(`LifeSync ${version}${ota ? ", over-the-air update" : ""} → ${tokens.size} device(s)\n  ${apkUrl}`);
 if (dryRun) {
 	console.log("\n(dry run - nothing sent)");
 	process.exit(0);
@@ -92,6 +95,18 @@ if (dryRun) {
 if (tokens.size === 0) process.exit(0);
 
 // 3. Expo push, 100 messages per request.
+// The app_update push only says "You already have it" to people on the latest
+// APK, so an over-the-air update opens Settings instead.
+const otaMessage = (to) => ({
+	to,
+	title: "LifeSync has an update",
+	body: "Tap to open Settings, then choose Check for updates at the bottom.",
+	sound: "default",
+	priority: "high",
+	channelId: "app-updates",
+	data: { type: "admin_message", route: "/(tabs)/two?from=profile" },
+});
+
 const message = (to) => ({
 	to,
 	title: `LifeSync ${version} is available`,
@@ -111,7 +126,7 @@ for (let i = 0; i < list.length; i += 100) {
 	const res = await fetch("https://exp.host/--/api/v2/push/send", {
 		method: "POST",
 		headers: { Accept: "application/json", "Content-Type": "application/json" },
-		body: JSON.stringify(batch.map(message)),
+		body: JSON.stringify(batch.map(ota ? otaMessage : message)),
 	});
 	if (!res.ok) fail(`Expo push failed: HTTP ${res.status} ${await res.text()}`);
 	const { data } = await res.json();

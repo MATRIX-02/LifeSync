@@ -4,6 +4,7 @@ import { SCENES } from "@/src/constants/scenes";
 import { useCalmStore, useSittings } from "@/src/context/calmStore";
 import { useHabitStore } from "@/src/context/habitStoreDB";
 import { lengthOf, phaseAt, Practice, SOUNDS } from "@/src/data/calm";
+import { useHoldUpdate } from "@/src/hooks/useAutoUpdate";
 import { useGameProgress } from "@/src/hooks/useGameProgress";
 import { calmXp, dayNumber } from "@/src/services/game/xp";
 import { tick } from "@/src/utils/haptic";
@@ -45,6 +46,7 @@ export function Sitting({ practice, minutes, onClose }: { practice: Practice; mi
 
 function Running({ practice, minutes, onEnd }: { practice: Practice; minutes: number; onEnd: (minutes: number) => void }) {
 	useKeepAwake();
+	useHoldUpdate();
 	const { width } = useWindowDimensions();
 	const { userId } = useGameProgress();
 	const { sound, setSound, add } = useCalmStore();

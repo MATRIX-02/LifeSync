@@ -18,11 +18,33 @@ const HOLE = 18;
 
 let played = false;
 
+/**
+ * Covers the app while it restarts into a new version. The fade hides the
+ * moment before the new version draws. No picture: it can't load bundled ones.
+ */
+export const RESTART_COVER = { backgroundColor: GROUND, fade: true, spinner: { enabled: false } };
+
 const Petal = ({ d }: { d: string }) => (
 	<Svg width={SIZE} height={SIZE} viewBox={`-512 ${-512 - mark.dy} 1024 1024`}>
 		<Path d={d} fill="#FFFFFF" />
 	</Svg>
 );
+
+/** The first frame on its own: what stands there before the app can draw. */
+export function OpeningStill({ onShown }: { onShown?: () => void }) {
+	const { width, height } = Dimensions.get("screen");
+	return (
+		<View style={{ width, height, backgroundColor: GROUND }} onLayout={onShown}>
+			<View style={{ position: "absolute", left: width / 2 - SIZE / 2, top: height / 2 - SIZE / 2, width: SIZE, height: SIZE }}>
+				{[mark.left, mark.right, mark.center].map((d) => (
+					<View key={d} style={styles.petal}>
+						<Petal d={d} />
+					</View>
+				))}
+			</View>
+		</View>
+	);
+}
 
 /**
  * Takes over from the system's opening screen on its last frame. When the app

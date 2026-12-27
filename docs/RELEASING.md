@@ -177,8 +177,12 @@ this one update by hand.
 ## 7. Over-the-air updates (JavaScript-only changes)
 
 Most releases only change JavaScript - screens, parsing, fixes. Those don't
-need a new APK: `expo-updates` (built into the app) downloads them on launch
-and switches to them on the **next** launch. Nothing to install, no prompt.
+need a new APK. The app looks for them when it starts and when it comes back to
+the front (at most hourly), downloads quietly, and switches when it's reopened
+after being swiped away or after 30 minutes away (`src/hooks/useAutoUpdate.ts`).
+Nothing to install, no prompt. Versions before December 28, 2026 only looked
+when the process started, which the payment listener can put off for days;
+`npm run notify-update -- --ota` asks people to press Check for updates.
 
 ```
 node scripts/ota.mjs --message "Fix detected-payment scrolling"
