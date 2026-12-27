@@ -79,5 +79,4 @@ If this policy changes, we'll update the date above and mention it in the releas
 
 ## Contact
 
-<!-- TODO: add a contact email before publishing -->
-Email: CONTACT_EMAIL
+Email: mayanksingh122001@gmail.com
