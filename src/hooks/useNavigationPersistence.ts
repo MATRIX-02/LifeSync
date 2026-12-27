@@ -1,8 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { usePathname, useRootNavigationState, useRouter } from "expo-router";
+import { usePathname } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking } from "react-native";
-import { useModuleStore } from "../context/moduleContext";
 
 const NAVIGATION_STATE_KEY = "lifesync_last_route";
 const TAB_STATE_KEY = "lifesync_tab_states";
@@ -20,63 +18,13 @@ const PERSISTABLE_ROUTES = [
 // Routes to ignore (modals, auth screens, etc.)
 const IGNORED_ROUTES = ["/auth", "/admin", "/subscription"];
 
-/** The screens a home screen widget opens. Other links are left to the router. */
-const LINKED_ROUTE = /^lifesync:\/\/\/?(workout|finance|profile|calm|two|statistics)(\?[^#]*)?$/;
-
-/** Where the link that started the app wants to go, if a widget started it. */
-async function linkedRoute(): Promise<string | null> {
-	const url = await Linking.getInitialURL().catch(() => null);
-	const found = url?.match(LINKED_ROUTE);
-	return found ? `/(tabs)/${found[1]}${found[2] ?? ""}` : null;
-}
-
 /**
- * Hook to open the first enabled module at startup and persist current routes.
- * Call this in your root layout.
+ * Persists the current route. Call this in your root layout.
+ * The page the app starts on is chosen in app/+native-intent.ts.
  */
-export function useNavigationPersistence(
-	readyForStartupRoute = true,
-	/** Opened from a notification that targets a screen: start there instead. */
-	startupRouteOverride?: string | null,
-) {
+export function useNavigationPersistence() {
 	const pathname = usePathname();
-	const router = useRouter();
-	const rootNavigationState = useRootNavigationState();
-	const modulesHydrated = useModuleStore((state) => state._hasHydrated);
-	const getDefaultModuleRoute = useModuleStore(
-		(state) => state.getDefaultModuleRoute,
-	);
-	const hasRestored = useRef(false);
 	const isInitialMount = useRef(true);
-
-	// Wait for persisted module order before choosing the startup route.
-	useEffect(() => {
-		if (
-			!readyForStartupRoute ||
-			!modulesHydrated ||
-			!rootNavigationState?.key ||
-			hasRestored.current
-		) {
-			return;
-		}
-		hasRestored.current = true;
-		let timeout: ReturnType<typeof setTimeout> | undefined;
-		let left = false;
-		void (async () => {
-			const route = startupRouteOverride ?? (await linkedRoute()) ?? getDefaultModuleRoute();
-			if (!left) timeout = setTimeout(() => router.replace(route as any), 100);
-		})();
-		return () => {
-			left = true;
-			clearTimeout(timeout);
-		};
-	}, [
-		getDefaultModuleRoute,
-		modulesHydrated,
-		readyForStartupRoute,
-		rootNavigationState?.key,
-		router,
-	]);
 
 	// Save current route when it changes
 	useEffect(() => {

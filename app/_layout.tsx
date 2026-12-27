@@ -19,7 +19,7 @@ import {
 	useSegments,
 } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { ActivityIndicator, StatusBar, StyleSheet, View } from "react-native";
 import "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -219,11 +219,10 @@ function RootLayoutNav({ onReady }: { onReady: (ready: boolean) => void }) {
 		if (isInitialized) onReady(true);
 	}, [isInitialized, onReady]);
 
-	// Cold start from a "Tap to add" detection: read the launching tap once,
-	// before the startup route is chosen, so the app opens on Money Hub with
-	// that payment's review sheet instead of the default module. (A push from
-	// an effect here gets overwritten by the startup route.)
-	const [launchDetectionId] = useState<string | null>(() => {
+	// Cold start from a "Tap to add" detection: read the launching tap once and
+	// open that payment's review sheet. app/+native-intent.ts has already
+	// started the app on Money Hub because of the same tap.
+	useState(() => {
 		try {
 			const last = Notifications.getLastNotificationResponse();
 			const data = last?.notification.request.content.data;
@@ -234,19 +233,13 @@ function RootLayoutNav({ onReady }: { onReady: (ready: boolean) => void }) {
 			) {
 				Notifications.clearLastNotificationResponse();
 				useTransactionDetectionStore.getState().setFocusId(data.id);
-				return data.id;
 			}
 		} catch {
 			// No notification module (web) - nothing to do.
 		}
-		return null;
 	});
 
-	// Persist and restore navigation state
-	useNavigationPersistence(
-		isInitialized && (!isSupabaseConfigured() || (!!user && !!profile)),
-		launchDetectionId ? "/(tabs)/finance" : null,
-	);
+	useNavigationPersistence();
 
 	// Initialize sync manager - handles fetching/syncing data with Supabase
 	const { syncState, isFetching } = useSyncManager();
@@ -381,6 +374,12 @@ function RootLayoutNav({ onReady }: { onReady: (ready: boolean) => void }) {
 		}
 	}, [user, profile, segments, isInitialized, authLoading, navigatorReady]);
 
+	// What shows behind a screen that hasn't drawn yet. The default is grey.
+	const navigationTheme = useMemo(() => {
+		const base = isDark ? DarkTheme : DefaultTheme;
+		return { ...base, colors: { ...base.colors, background: theme.background } };
+	}, [isDark, theme.background]);
+
 	// Only the very first initialization takes over the screen. Every later
 	// auth transition (sign in, sign out, password reset - eight places set
 	// isLoading) overlays a spinner instead, because unmounting the Stack
@@ -403,7 +402,7 @@ function RootLayoutNav({ onReady }: { onReady: (ready: boolean) => void }) {
 	const showAuthOverlay = authLoading && isSupabaseConfigured();
 
 	return (
-		<NavigationThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
+		<NavigationThemeProvider value={navigationTheme}>
 			<Stack>
 				<Stack.Screen name="(tabs)" options={{ headerShown: false }} />
 				<Stack.Screen name="auth" options={{ headerShown: false }} />
