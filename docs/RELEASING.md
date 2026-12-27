@@ -181,8 +181,13 @@ need a new APK: `expo-updates` (built into the app) downloads them on launch
 and switches to them on the **next** launch. Nothing to install, no prompt.
 
 ```
-npm run ota -- --message "Fix detected-payment scrolling"
+node scripts/ota.mjs --message "Fix detected-payment scrolling"
 ```
+
+Use the script, not `npm run ota`. EAS takes at most 1,000 files per update and
+the app has about 1,250, so the script leaves out the exercise thumbnails that
+every APK since 3.0.0 already has. To try an update first, build an APK with
+another channel name in `AndroidManifest.xml` and pass `--channel <name>`.
 
 That publishes the current code to the `production` channel. Each installed
 APK checks on launch; users get it after their next restart.
@@ -192,7 +197,7 @@ APK checks on launch; users get it after their next restart.
 `runtimeVersion: { policy: "fingerprint" }`; version numbers are excluded in
 `fingerprint.config.js`). Adding or upgrading a native package, a config
 plugin, permissions or other native `app.json` settings changes the
-fingerprint - then the OTA reaches nobody, and you need a normal APK release
+fingerprint, and so does editing `scripts` in `package.json` - then the OTA reaches nobody, and you need a normal APK release
 (sections 2-6). Check before publishing:
 
 ```

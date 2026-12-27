@@ -141,6 +141,7 @@ The Study module was removed; its code is preserved on the `archive/study-hub` b
 Tag-driven: pushing to `main` releases nothing. `npm run release -- patch|minor|major` (on `main`, clean tree) bumps `expo.version` **and** `expo.android.versionCode` in `app.json`, creates `docs/releases/vX.Y.Z.md` for user-facing notes, commits and tags - without pushing. Pushing the `vX.Y.Z` tag runs `.github/workflows/release-apk.yml`, which builds a signed APK and publishes the GitHub Release. Full process, secrets and the no-Actions fallback: `docs/RELEASING.md`.
 
 - `plugins/withFreshUpdatesResources.js` must stay: without it an incremental release build keeps an old asset list, and the app stops at launch on the first new font. Debug builds don't show it, so open the release APK once before publishing.
+- Over-the-air updates: `node scripts/ota.mjs --message "..."`, not `npm run ota` (EAS refuses more than 1,000 files). Don't touch `scripts` in `package.json` between APKs: it changes the fingerprint and the update reaches nobody.
 - Never build a release with the debug key - it can't install over existing installs. The workflow refuses to.
 - Release notes are for users: plain language, grouped by module, no file paths.
 - `EXPO_PUBLIC_*` values ship inside the APK. Never put a server secret in one.
