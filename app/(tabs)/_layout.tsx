@@ -7,7 +7,7 @@ import React from "react";
 
 const ROUTES = ["index", "workout", "finance", "profile", "two", "statistics", "habit-insights", "league", "calm"];
 /** Bloom screens that draw behind the status bar and pad themselves. */
-const FULL_BLEED = ["index", "workout", "finance", "profile", "calm"];
+const FULL_BLEED = ["index", "workout", "finance", "profile", "calm", "two"];
 
 export default function TabLayout() {
 	return useIsBloom() ? <BloomLayout /> : <ClassicLayout />;

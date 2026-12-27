@@ -14,6 +14,7 @@ export const SCENES = {
 	kitchen: require("@/assets/scenes/kitchen.webp"),
 	spring: require("@/assets/scenes/spring.webp"),
 	grove: require("@/assets/scenes/grove.webp"),
+	workshop: require("@/assets/scenes/workshop.webp"),
 	bamboo: require("@/assets/scenes/bamboo.webp"),
 } as const;
 

@@ -35,8 +35,8 @@ function Header({
 	);
 }
 
-/** Settings > Appearance > Accent colour: overrides the theme's highlight colour. */
-export function AccentColorPicker() {
+/** Settings > Appearance > Accent colour: overrides the theme's highlight colour. `bare` leaves the heading to the page. */
+export function AccentColorPicker({ bare }: { bare?: boolean }) {
 	const theme = useColors();
 	const { themeMode } = useTheme();
 	const s = useMemo(() => createStyles(theme), [theme]);
@@ -46,14 +46,16 @@ export function AccentColorPicker() {
 	const themeOwn = (THEMES.find((t) => t.id === themeMode) ?? THEMES[0]).colors.primary;
 
 	return (
-		<View style={[s.wrap, s.divider]}>
-			<Header
-				icon="color-fill"
-				label="Accent colour"
-				description="Buttons, highlights and progress"
-				s={s}
-				theme={theme}
-			/>
+		<View style={bare ? s.bare : [s.wrap, s.divider]}>
+			{!bare && (
+				<Header
+					icon="color-fill"
+					label="Accent colour"
+					description="Buttons, highlights and progress"
+					s={s}
+					theme={theme}
+				/>
+			)}
 			<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.row}>
 				<TouchableOpacity onPress={() => setAccent(null)} activeOpacity={0.7} style={s.colorOption}>
 					<View style={[s.ring, accent === null && { borderColor: theme.text }]}>
@@ -78,15 +80,15 @@ export function AccentColorPicker() {
 }
 
 /** Settings > Appearance > Text size: scales all text in the app. */
-export function TextSizePicker() {
+export function TextSizePicker({ bare }: { bare?: boolean }) {
 	const theme = useColors();
 	const s = useMemo(() => createStyles(theme), [theme]);
 	const size = useDisplayPrefsStore((st) => st.textSize);
 	const setSize = useDisplayPrefsStore((st) => st.setTextSize);
 
 	return (
-		<View style={[s.wrap, s.divider]}>
-			<Header icon="text" label="Text size" description="Applies across the whole app" s={s} theme={theme} />
+		<View style={bare ? s.bare : [s.wrap, s.divider]}>
+			{!bare && <Header icon="text" label="Text size" description="Applies across the whole app" s={s} theme={theme} />}
 			<View style={s.segments}>
 				{TEXT_SIZES.map((t) => {
 					const selected = t.id === size;
@@ -119,6 +121,7 @@ export function TextSizePicker() {
 const createStyles = (theme: Theme) =>
 	StyleSheet.create({
 		wrap: { paddingVertical: 14 },
+		bare: { marginTop: -6, paddingBottom: 6, paddingHorizontal: 4 },
 		divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
 		header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 },
 		iconBox: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },

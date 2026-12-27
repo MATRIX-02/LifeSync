@@ -1,7 +1,7 @@
 import { Alert } from "@/src/components/CustomAlert";
 import { Theme, useColors } from "@/src/context/themeContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import React, { useMemo, useState } from "react";
+import React, { ReactNode, useMemo, useState } from "react";
 import { Image, ImageSourcePropType, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 /**
@@ -34,8 +34,8 @@ function getIconModule(): IconModule | null {
 	return iconModule;
 }
 
-/** Settings > Appearance > App icon: lets the user switch the launcher icon. */
-export function AppIconPicker() {
+/** Settings > Appearance > App icon: lets the user switch the launcher icon. `header` replaces its own heading and lines. */
+export function AppIconPicker({ header }: { header?: ReactNode }) {
 	const theme = useColors();
 	const s = useMemo(() => createStyles(theme), [theme]);
 	const mod = getIconModule();
@@ -67,8 +67,10 @@ export function AppIconPicker() {
 	};
 
 	return (
-		<View style={s.wrap}>
-			<View style={s.header}>
+		<>
+		{header}
+		<View style={[s.wrap, !!header && s.bare]}>
+			{!header && <View style={s.header}>
 				<View style={[s.iconBox, { backgroundColor: theme.primary + "20" }]}>
 					<Ionicons name="apps" size={20} color={theme.primary} />
 				</View>
@@ -76,7 +78,7 @@ export function AppIconPicker() {
 					<Text style={s.label}>App icon</Text>
 					<Text style={s.description}>Choose how LifeSync looks on your home screen</Text>
 				</View>
-			</View>
+			</View>}
 			<View style={s.row}>
 				{ICON_VARIANTS.map((v) => {
 					const selected = v.name === current;
@@ -93,12 +95,14 @@ export function AppIconPicker() {
 				})}
 			</View>
 		</View>
+		</>
 	);
 }
 
 const createStyles = (theme: Theme) =>
 	StyleSheet.create({
 		wrap: { paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
+		bare: { borderTopWidth: 0, paddingVertical: 0 },
 		header: { flexDirection: "row", alignItems: "center", gap: 12 },
 		iconBox: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
 		label: { fontSize: 15, fontWeight: "600", color: theme.text },

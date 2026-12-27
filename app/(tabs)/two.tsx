@@ -20,6 +20,9 @@ import { useSoundPrefsStore } from "@/src/context/soundPrefsStore";
 import { ModuleType, useModuleStore } from "@/src/context/moduleContext";
 import { AppIconPicker } from "@/src/components/settings/AppIconPicker";
 import { AccentColorPicker, TextSizePicker } from "@/src/components/settings/AppearanceOptions";
+import { BloomSettings } from "@/src/components/bloom/settings/BloomSettings";
+import { SettingsPart } from "@/src/components/bloom/settings/types";
+import { useIsBloom } from "@/src/context/gameStore";
 import { DesignSetting } from "@/src/components/settings/DesignSetting";
 import { ThemePicker } from "@/src/components/settings/ThemePicker";
 import { Theme, useColors, useTheme } from "@/src/context/themeContext";
@@ -406,6 +409,33 @@ export default function SettingsScreen() {
 	}>({});
 
 	const styles = createStyles(theme);
+	const bloom = useIsBloom();
+	const [part, setPart] = useState<SettingsPart | null>(null);
+
+	const leave = () => {
+		if (from) {
+			// Map module names to correct routes
+			const routeMap: Record<string, string> = {
+				habits: "/(tabs)/",
+				workout: "/(tabs)/workout",
+				finance: "/(tabs)/finance",
+			};
+			const route = routeMap[from] || `/(tabs)/${from}`;
+			router.replace(route as any);
+		} else if (router.canGoBack()) {
+			router.back();
+		} else {
+			router.replace("/(tabs)");
+		}
+	};
+
+	const toggleModule = (module: ModuleType, enabled: boolean) => {
+		if (!enabled && moduleStore.enabledModules.length === 1) {
+			Alert.alert("Keep one module on", "LifeSync needs at least one to show. Turn another one on first.");
+			return;
+		}
+		void moduleStore.toggleModule(module, enabled);
+	};
 
 	const moveModule = React.useCallback((index: number, offset: number) => {
 		const { moduleOrder: order, reorderModules } = useModuleStore.getState();
@@ -472,6 +502,16 @@ export default function SettingsScreen() {
 			Alert.alert("Error", "Failed to set interval");
 		} finally {
 			setShowAutoSyncModal(false);
+		}
+	};
+
+	const saveInterval = async (minutes: number) => {
+		try {
+			await setAutoSyncInterval(minutes);
+			setAutoSyncIntervalState(minutes);
+		} catch (err) {
+			console.error(err);
+			Alert.alert("Error", "Failed to set interval");
 		}
 	};
 
@@ -642,14 +682,13 @@ export default function SettingsScreen() {
 					onPress: async () => {
 						setIsRestoring(module);
 						try {
+							if (module === "all") await habitStore.refreshFromDatabase();
 							if (module === "workouts" || module === "all") {
 								await workoutStore.initialize(user.id);
 							}
 							if (module === "finance" || module === "all") {
 								await financeStore.initialize(user.id);
 							}
-							// Note: Habits have their own refresh method
-							// and are not part of the SyncModule type
 
 							Alert.alert("Success", "Data refreshed from database!");
 						} catch (error: any) {
@@ -675,9 +714,9 @@ export default function SettingsScreen() {
 
 		Alert.alert(
 			"Delete Cloud Data",
-			`This will permanently delete your ${
-				module === "all" ? "ALL" : module
-			} data from the cloud. Your local data will remain. Continue?`,
+			`This will permanently delete ${
+				module === "all" ? "ALL your" : `your ${module}`
+			} data. LifeSync keeps your data in the cloud, so there is no other copy and it can't be brought back. Continue?`,
 			[
 				{ text: "Cancel", style: "cancel" },
 				{
@@ -796,6 +835,113 @@ export default function SettingsScreen() {
 		return Array.from(totals.values()).sort((a, b) => b.count - a.count);
 	}, [scheduledNotifications]);
 
+	const sendTestReminder = async () => {
+		try {
+			const granted =
+				await NotificationService.requestPermissions();
+			if (!granted) {
+				Alert.alert(
+					"Permission Denied",
+					"Please enable notifications in your device settings.",
+				);
+				return;
+			}
+			await NotificationService.sendTestReminder(3);
+			Alert.success(
+				"Test reminder on its way",
+				"It arrives in 3 seconds with your default reminder tone, plus Done and Snooze buttons.",
+			);
+		} catch (error) {
+			Alert.alert(
+				"Error",
+				"Failed to send notification. Make sure you're on a real device, not Expo Go.",
+			);
+		}
+	};
+
+	const sendTestAlarm = async () => {
+		try {
+			// requestPermissions() also (re)creates the "alarms" channel.
+			const granted =
+				await NotificationService.requestPermissions();
+			if (!granted) {
+				Alert.alert(
+					"Permission Denied",
+					"Enable notifications for LifeSync in your device settings, then try again.",
+				);
+				return;
+			}
+
+			const diag =
+				await NotificationService.getAlarmDiagnostics();
+			await NotificationService.scheduleTestAlarm(10);
+
+			Alert.alert(
+				"Test Alarm Scheduled",
+				`Firing in 10 seconds on the "alarms" channel.
+
+` +
+					`Lock the screen now to check it wakes the device.
+
+` +
+					`Permission: ${diag.permission}
+` +
+					`Alarm channel: ${
+						diag.channelExists ? "created" : "MISSING"
+					}
+` +
+					`Channel importance: ${
+						diag.channelImportance ?? "n/a"
+					} (5 = max)
+` +
+					`Physical device: ${diag.isDevice ? "yes" : "NO"}
+
+` +
+					`If it is silent, check Android Settings > Apps > LifeSync > ` +
+					`Notifications > Alarms, and Special app access > Alarms & reminders.`,
+			);
+		} catch (error) {
+			Alert.alert(
+				"Error",
+				"Failed to schedule the test alarm. Make sure you're on a real device, not Expo Go.",
+			);
+		}
+	};
+
+	const sendTestInvite = async () => {
+		try {
+			const granted =
+				await NotificationService.requestPermissions();
+			if (!granted) {
+				Alert.alert(
+					"Permission Denied",
+					"Please enable notifications in your device settings.",
+				);
+				return;
+			}
+			await NotificationService.scheduleInstantNotification(
+				"Group Invitation",
+				'Test User invited you to join "Test Group" group',
+				{
+					type: "group_invitation",
+					groupId: "test-group-id",
+					groupName: "Test Group",
+					invitedByName: "Test User",
+					invitedByUserId: "test-user-id",
+				},
+			);
+			Alert.alert(
+				"Success!",
+				"A test invite notification has been sent. Tap it to test navigation to invitations!",
+			);
+		} catch (error) {
+			Alert.alert(
+				"Error",
+				"Failed to send notification. Make sure you're on a real device, not Expo Go.",
+			);
+		}
+	};
+
 	const handleToggleNotifications = async () => {
 		if (!notificationsEnabled) {
 			const granted = await NotificationService.requestPermissions();
@@ -815,6 +961,172 @@ export default function SettingsScreen() {
 	};
 
 
+	// Developer Modal - Scheduled Reminders
+	const remindersModal = (
+			<Modal
+				visible={showDeveloper}
+				transparent={true}
+				animationType="slide"
+				onRequestClose={() => setShowDeveloper(false)}
+			>
+				<SafeAreaView
+					style={[styles.container, { backgroundColor: theme.background }]}
+				>
+					{/* Modal Header */}
+					<View style={styles.modalHeader}>
+						<TouchableOpacity onPress={() => setShowDeveloper(false)}>
+							<Ionicons name="chevron-back" size={24} color={theme.text} />
+						</TouchableOpacity>
+						<Text style={styles.modalTitle}>Scheduled Reminders</Text>
+						<View style={{ width: 24 }} />
+					</View>
+
+					{/* Summary strip: what is scheduled, and for which feature. The
+					    notification queue is shared across every module, so the
+					    breakdown matters. */}
+					{scheduledNotifications.length > 0 && (
+						<View style={styles.reminderSummary}>
+							<Text style={styles.reminderSummaryCount}>
+								{scheduledNotifications.length} scheduled
+							</Text>
+							<View style={styles.reminderChipRow}>
+								{reminderTotals.map((t) => (
+									<View
+										key={t.label}
+										style={[
+											styles.reminderKindChip,
+											{ backgroundColor: t.color + "22", borderColor: t.color },
+										]}
+									>
+										<Text
+											style={[styles.reminderKindChipText, { color: t.color }]}
+										>
+											{t.label} {t.count}
+										</Text>
+									</View>
+								))}
+							</View>
+						</View>
+					)}
+
+					{/* Reminders List */}
+					<ScrollView style={styles.modalContent}>
+						{scheduledNotifications.length === 0 ? (
+							<View style={styles.emptyState}>
+								<Ionicons
+									name="alarm-outline"
+									size={64}
+									color={theme.textMuted}
+								/>
+								<Text style={[styles.emptyStateText, { marginTop: 16 }]}>
+									No reminders scheduled
+								</Text>
+								<Text style={styles.emptyStateSubtext}>
+									Schedule some habits with reminders to see them here
+								</Text>
+							</View>
+						) : (
+							<View style={styles.remindersList}>
+								{reminderGroups.map((group) => (
+									<View key={group.key} style={styles.reminderCard}>
+										<View style={styles.reminderCardHeader}>
+											<View
+												style={[
+													styles.reminderKindIcon,
+													{ backgroundColor: group.color + "22" },
+												]}
+											>
+												<Ionicons
+													name={group.icon as any}
+													size={18}
+													color={group.color}
+												/>
+											</View>
+											<View style={{ flex: 1 }}>
+												<Text style={styles.reminderTitle} numberOfLines={1}>
+													{group.title}
+												</Text>
+												<Text style={styles.reminderBody} numberOfLines={2}>
+													{group.body}
+												</Text>
+											</View>
+											<View style={{ alignItems: "flex-end" }}>
+												<Text style={styles.reminderNext}>
+													{relativeTime(group.nextAt)}
+												</Text>
+												{group.times.length > 1 && (
+													<Text style={styles.reminderCount}>
+														{group.times.length}×/day
+													</Text>
+												)}
+											</View>
+										</View>
+
+										{/* Every trigger this source owns, as compact chips. */}
+										<View style={styles.reminderTimeRow}>
+											{group.times.map((t, i) => (
+												<View
+													key={`${group.key}-${i}`}
+													style={styles.reminderTimeChip}
+												>
+													<Text style={styles.reminderTimeChipText}>
+														{t.label}
+													</Text>
+												</View>
+											))}
+										</View>
+									</View>
+								))}
+							</View>
+						)}
+						<View style={{ height: 40 }} />
+					</ScrollView>
+		</SafeAreaView>
+			</Modal>
+	);
+
+	if (bloom) {
+		return (
+			<>
+				<BloomSettings
+					part={part}
+					onPart={setPart}
+					onBack={leave}
+					onModule={toggleModule}
+					aiSms={aiSmsEnabled}
+					onAiSms={handleToggleAiSms}
+					onSound={handleDefaultSoundChange}
+					signedIn={!!user}
+					onSignIn={() => router.push("/auth/login")}
+					syncedAt={{ habits: syncStatus.habits_synced_at, workouts: syncStatus.workouts_synced_at, finance: syncStatus.finance_synced_at }}
+					syncing={isSyncing}
+					restoring={isRestoring}
+					onSync={handleSyncToCloud}
+					onRestore={handleRestoreFromCloud}
+					onDelete={() => handleDeleteCloudData("all")}
+					autoSync={autoSyncRunning}
+					onAutoSync={handleStartStopAutoSync}
+					interval={autoSyncInterval ?? 5}
+					onInterval={saveInterval}
+					quota={aiQuota}
+					checkingQuota={isCheckingQuota}
+					onCheckQuota={handleCheckQuota}
+					tools={
+						isAdmin()
+							? [
+									{ label: "Scheduled reminders", hint: "Everything waiting to go off", icon: "list-outline", onPress: handleShowScheduledReminders },
+									{ label: "Test reminder", hint: "Arrives in 3 seconds", icon: "send-outline", onPress: sendTestReminder },
+									{ label: "Test alarm", hint: "Rings in 10 seconds", icon: "alarm-outline", onPress: sendTestAlarm },
+									{ label: "Test invitation", hint: "A sample group invitation", icon: "people-outline", onPress: sendTestInvite },
+								]
+							: []
+					}
+				/>
+				{remindersModal}
+			</>
+		);
+	}
+
 	return (
 		<View style={styles.container}>
 			<StatusBar
@@ -826,22 +1138,7 @@ export default function SettingsScreen() {
 			<View style={styles.header}>
 				<TouchableOpacity
 					style={styles.backButton}
-					onPress={() => {
-						if (from) {
-							// Map module names to correct routes
-							const routeMap: Record<string, string> = {
-								habits: "/(tabs)/",
-								workout: "/(tabs)/workout",
-								finance: "/(tabs)/finance",
-							};
-							const route = routeMap[from] || `/(tabs)/${from}`;
-							router.replace(route as any);
-						} else if (router.canGoBack()) {
-							router.back();
-						} else {
-							router.replace("/(tabs)");
-						}
-					}}
+					onPress={leave}
 				>
 					<Ionicons name="arrow-back" size={24} color={theme.text} />
 				</TouchableOpacity>
@@ -881,13 +1178,7 @@ export default function SettingsScreen() {
 								config={MODULE_OPTIONS[module]}
 								enabled={moduleStore.isModuleEnabled(module)}
 								theme={theme}
-								onToggle={(enabled) => {
-									if (!enabled && moduleStore.enabledModules.length === 1) {
-										Alert.alert("Keep one module on", "LifeSync needs at least one to show. Turn another one on first.");
-										return;
-									}
-									void moduleStore.toggleModule(module, enabled);
-								}}
+								onToggle={(enabled) => toggleModule(module, enabled)}
 								onMove={moveModule}
 							/>
 						))}
@@ -1725,29 +2016,7 @@ export default function SettingsScreen() {
 
 							<TouchableOpacity
 								style={styles.settingRow}
-								onPress={async () => {
-									try {
-										const granted =
-											await NotificationService.requestPermissions();
-										if (!granted) {
-											Alert.alert(
-												"Permission Denied",
-												"Please enable notifications in your device settings.",
-											);
-											return;
-										}
-										await NotificationService.sendTestReminder(3);
-										Alert.success(
-											"Test reminder on its way",
-											"It arrives in 3 seconds with your default reminder tone, plus Done and Snooze buttons.",
-										);
-									} catch (error) {
-										Alert.alert(
-											"Error",
-											"Failed to send notification. Make sure you're on a real device, not Expo Go.",
-										);
-									}
-								}}
+								onPress={sendTestReminder}
 							>
 								<View
 									style={[
@@ -1774,54 +2043,7 @@ export default function SettingsScreen() {
 
 							<TouchableOpacity
 								style={styles.settingRow}
-								onPress={async () => {
-									try {
-										// requestPermissions() also (re)creates the "alarms" channel.
-										const granted =
-											await NotificationService.requestPermissions();
-										if (!granted) {
-											Alert.alert(
-												"Permission Denied",
-												"Enable notifications for LifeSync in your device settings, then try again.",
-											);
-											return;
-										}
-
-										const diag =
-											await NotificationService.getAlarmDiagnostics();
-										await NotificationService.scheduleTestAlarm(10);
-
-										Alert.alert(
-											"Test Alarm Scheduled",
-											`Firing in 10 seconds on the "alarms" channel.
-
-` +
-												`Lock the screen now to check it wakes the device.
-
-` +
-												`Permission: ${diag.permission}
-` +
-												`Alarm channel: ${
-													diag.channelExists ? "created" : "MISSING"
-												}
-` +
-												`Channel importance: ${
-													diag.channelImportance ?? "n/a"
-												} (5 = max)
-` +
-												`Physical device: ${diag.isDevice ? "yes" : "NO"}
-
-` +
-												`If it is silent, check Android Settings > Apps > LifeSync > ` +
-												`Notifications > Alarms, and Special app access > Alarms & reminders.`,
-										);
-									} catch (error) {
-										Alert.alert(
-											"Error",
-											"Failed to schedule the test alarm. Make sure you're on a real device, not Expo Go.",
-										);
-									}
-								}}
+								onPress={sendTestAlarm}
 							>
 								<View
 									style={[
@@ -1848,39 +2070,7 @@ export default function SettingsScreen() {
 
 							<TouchableOpacity
 								style={styles.settingRow}
-								onPress={async () => {
-									try {
-										const granted =
-											await NotificationService.requestPermissions();
-										if (!granted) {
-											Alert.alert(
-												"Permission Denied",
-												"Please enable notifications in your device settings.",
-											);
-											return;
-										}
-										await NotificationService.scheduleInstantNotification(
-											"Group Invitation",
-											'Test User invited you to join "Test Group" group',
-											{
-												type: "group_invitation",
-												groupId: "test-group-id",
-												groupName: "Test Group",
-												invitedByName: "Test User",
-												invitedByUserId: "test-user-id",
-											},
-										);
-										Alert.alert(
-											"Success!",
-											"A test invite notification has been sent. Tap it to test navigation to invitations!",
-										);
-									} catch (error) {
-										Alert.alert(
-											"Error",
-											"Failed to send notification. Make sure you're on a real device, not Expo Go.",
-										);
-									}
-								}}
+								onPress={sendTestInvite}
 							>
 								<View
 									style={[
@@ -2006,127 +2196,7 @@ export default function SettingsScreen() {
 				</View>
 			</Modal>
 
-			{/* Developer Modal - Scheduled Reminders */}
-			<Modal
-				visible={showDeveloper}
-				transparent={true}
-				animationType="slide"
-				onRequestClose={() => setShowDeveloper(false)}
-			>
-				<SafeAreaView
-					style={[styles.container, { backgroundColor: theme.background }]}
-				>
-					{/* Modal Header */}
-					<View style={styles.modalHeader}>
-						<TouchableOpacity onPress={() => setShowDeveloper(false)}>
-							<Ionicons name="chevron-back" size={24} color={theme.text} />
-						</TouchableOpacity>
-						<Text style={styles.modalTitle}>Scheduled Reminders</Text>
-						<View style={{ width: 24 }} />
-					</View>
-
-					{/* Summary strip: what is scheduled, and for which feature. The
-					    notification queue is shared across every module, so the
-					    breakdown matters. */}
-					{scheduledNotifications.length > 0 && (
-						<View style={styles.reminderSummary}>
-							<Text style={styles.reminderSummaryCount}>
-								{scheduledNotifications.length} scheduled
-							</Text>
-							<View style={styles.reminderChipRow}>
-								{reminderTotals.map((t) => (
-									<View
-										key={t.label}
-										style={[
-											styles.reminderKindChip,
-											{ backgroundColor: t.color + "22", borderColor: t.color },
-										]}
-									>
-										<Text
-											style={[styles.reminderKindChipText, { color: t.color }]}
-										>
-											{t.label} {t.count}
-										</Text>
-									</View>
-								))}
-							</View>
-						</View>
-					)}
-
-					{/* Reminders List */}
-					<ScrollView style={styles.modalContent}>
-						{scheduledNotifications.length === 0 ? (
-							<View style={styles.emptyState}>
-								<Ionicons
-									name="alarm-outline"
-									size={64}
-									color={theme.textMuted}
-								/>
-								<Text style={[styles.emptyStateText, { marginTop: 16 }]}>
-									No reminders scheduled
-								</Text>
-								<Text style={styles.emptyStateSubtext}>
-									Schedule some habits with reminders to see them here
-								</Text>
-							</View>
-						) : (
-							<View style={styles.remindersList}>
-								{reminderGroups.map((group) => (
-									<View key={group.key} style={styles.reminderCard}>
-										<View style={styles.reminderCardHeader}>
-											<View
-												style={[
-													styles.reminderKindIcon,
-													{ backgroundColor: group.color + "22" },
-												]}
-											>
-												<Ionicons
-													name={group.icon as any}
-													size={18}
-													color={group.color}
-												/>
-											</View>
-											<View style={{ flex: 1 }}>
-												<Text style={styles.reminderTitle} numberOfLines={1}>
-													{group.title}
-												</Text>
-												<Text style={styles.reminderBody} numberOfLines={2}>
-													{group.body}
-												</Text>
-											</View>
-											<View style={{ alignItems: "flex-end" }}>
-												<Text style={styles.reminderNext}>
-													{relativeTime(group.nextAt)}
-												</Text>
-												{group.times.length > 1 && (
-													<Text style={styles.reminderCount}>
-														{group.times.length}×/day
-													</Text>
-												)}
-											</View>
-										</View>
-
-										{/* Every trigger this source owns, as compact chips. */}
-										<View style={styles.reminderTimeRow}>
-											{group.times.map((t, i) => (
-												<View
-													key={`${group.key}-${i}`}
-													style={styles.reminderTimeChip}
-												>
-													<Text style={styles.reminderTimeChipText}>
-														{t.label}
-													</Text>
-												</View>
-											))}
-										</View>
-									</View>
-								))}
-							</View>
-						)}
-						<View style={{ height: 40 }} />
-					</ScrollView>
-		</SafeAreaView>
-			</Modal>
+			{remindersModal}
 
 			<SoundPickerModal
 				visible={soundPickerKind !== null}

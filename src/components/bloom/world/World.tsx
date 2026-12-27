@@ -19,7 +19,7 @@ import Animated, {
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
 /** How the page meets the picture. Each module has its own. */
-export type Edge = "bank" | "slash" | "shelf" | "ripple" | "none";
+export type Edge = "bank" | "slash" | "shelf" | "ripple" | "bench" | "none";
 
 export interface Section<K extends string = string> {
 	key: K;
@@ -38,6 +38,9 @@ function PageEdge({ edge, width, theme }: { edge: Edge; width: number; theme: Th
 			: edge === "shelf"
 				? // The edge of a table, its corners worn round.
 					["", `M0 ${EDGE_H}V30Q0 ${EDGE_H - 14} 26 ${EDGE_H - 14}H${w - 26}Q${w} ${EDGE_H - 14} ${w} 30V${EDGE_H}Z`]
+				: edge === "bench"
+					? // A plank, seen from the front.
+						[`M0 ${EDGE_H}V40H${w}V${EDGE_H}Z`, `M0 ${EDGE_H}V50H${w}V${EDGE_H}Z`]
 				: edge === "ripple"
 					? [`M0 ${EDGE_H}V38Q${w / 2} -22 ${w} 38V${EDGE_H}Z`, `M0 ${EDGE_H}V56Q${w / 2} 2 ${w} 56V${EDGE_H}Z`]
 			: [
