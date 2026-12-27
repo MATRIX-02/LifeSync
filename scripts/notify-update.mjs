@@ -100,9 +100,10 @@ if (tokens.size === 0) process.exit(0);
 const otaMessage = (to) => ({
 	to,
 	title: "LifeSync has an update",
-	body: "Tap to open Settings, then choose Check for updates at the bottom.",
+	body: "In Settings, tap Check for updates, then Get the latest fixes.",
 	sound: "default",
-	priority: "high",
+	// Not urgent: a sleeping phone may hold it until it's next used.
+	priority: "normal",
 	channelId: "app-updates",
 	data: { type: "admin_message", route: "/(tabs)/two?from=profile" },
 });
