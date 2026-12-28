@@ -15,6 +15,7 @@ import { AppState } from "react-native";
 import { create } from "zustand";
 import { fetchAllRows } from "./fetchAllRows";
 import { dayNumber } from "./game/xp";
+import { eraseLook } from "./lookSync";
 
 type Readings = Record<string, Reading>;
 
@@ -326,6 +327,7 @@ export function eraseBloom(userId: string): Promise<void> {
 		} catch (error) {
 			if (!isMissing(error)) throw error;
 		}
+		await eraseLook(userId);
 		known = { userId, has: { row, xp: {}, sittings: [] } };
 		useGameStore.setState((s) => ({ players: { ...s.players, [userId]: { resetAt: row.reset_at } } }));
 		useCalmStore.setState((s) => ({ sittings: { ...s.sittings, [userId]: [] } }));

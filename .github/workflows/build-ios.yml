@@ -43,7 +43,9 @@ jobs:
         run: npm ci
 
       - name: Generate native iOS project
-        run: npx expo prebuild --platform ios --clean --no-install
+        run: |
+          npx expo prebuild --platform ios --clean --no-install
+          node scripts/ios-extras.mjs
 
       - name: Install pods
         working-directory: ios
@@ -69,6 +71,7 @@ jobs:
       - name: Package .ipa
         run: |
           APP=$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          node scripts/ios-extras.mjs --sign "$APP"
           mkdir -p dist/Payload
           cp -R "$APP" dist/Payload/
           cd dist && zip -qry LifeSync.ipa Payload

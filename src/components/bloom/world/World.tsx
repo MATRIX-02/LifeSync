@@ -3,8 +3,8 @@ import { SceneId, SCENES } from "@/src/constants/scenes";
 import { useTopInset } from "@/src/components/SafeAreaFrame";
 import { Theme, useTheme } from "@/src/context/themeContext";
 import { useIsFocused } from "@react-navigation/native";
-import React, { ReactNode, useState } from "react";
-import { Pressable, RefreshControl, StatusBar, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import React, { ReactNode, useEffect, useRef, useState } from "react";
+import { Platform, Pressable, RefreshControl, StatusBar, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
 	Extrapolation,
 	interpolate,
@@ -15,8 +15,14 @@ import Animated, {
 	useAnimatedStyle,
 	useReducedMotion,
 	useSharedValue,
+	withSpring,
 } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
+import { springs } from "@/src/utils/motion";
+import { PULL, PullLotus } from "./PullLotus";
+
+/** Android's own wheel is fine; iPhone's would sit behind the notch. */
+const OWN_PULL = Platform.OS === "ios";
 
 /** The clock's colour, set by the page being looked at. Its own component, so switching pages doesn't redraw them. */
 function Clock({ light }: { light: boolean }) {
@@ -146,8 +152,34 @@ export function World({
 	const [under, setUnder] = useState<"picture" | "painted" | "page">("picture");
 	const past = under === "page";
 
-	const onScroll = useAnimatedScrollHandler((e) => {
-		scroll.value = e.contentOffset.y;
+	const pulls = OWN_PULL && !!onRefresh;
+	const reload = useRef(onRefresh);
+	reload.current = onRefresh;
+	/** Stays a moment, or a quick reload looks as if nothing happened. */
+	const [held, setHeld] = useState(false);
+	const loading = pulls && (held || refreshing);
+	const busy = useSharedValue(0);
+	useEffect(() => {
+		busy.value = withSpring(loading ? 1 : 0, springs.smooth);
+	}, [busy, loading]);
+	useEffect(() => {
+		if (!held) return;
+		const timer = setTimeout(() => setHeld(false), 900);
+		return () => clearTimeout(timer);
+	}, [held]);
+	const letGo = () => {
+		if (loading) return;
+		setHeld(true);
+		reload.current?.();
+	};
+
+	const onScroll = useAnimatedScrollHandler({
+		onScroll: (e) => {
+			scroll.value = e.contentOffset.y;
+		},
+		onEndDrag: (e) => {
+			if (pulls && e.contentOffset.y < -PULL) runOnJS(letGo)();
+		},
 	});
 	useAnimatedReaction(
 		() => {
@@ -169,7 +201,8 @@ export function World({
 	}));
 	const words = useAnimatedStyle(() => ({
 		opacity: interpolate(scroll.value, [0, total * 0.45], [1, 0], Extrapolation.CLAMP),
-		transform: [{ translateY: still ? 0 : scroll.value * 0.25 }],
+		// Makes room for the drop while it loads.
+		transform: [{ translateY: (still ? 0 : scroll.value * 0.25) + busy.value * 44 }],
 	}));
 
 	// Gone before it reaches the clock and the camera.
@@ -185,7 +218,7 @@ export function World({
 				keyboardShouldPersistTaps="handled"
 				contentContainerStyle={{ paddingBottom: 36 }}
 				refreshControl={
-					onRefresh ? (
+					onRefresh && !pulls ? (
 						<RefreshControl
 							refreshing={refreshing}
 							onRefresh={onRefresh}
@@ -196,6 +229,8 @@ export function World({
 					) : undefined
 				}
 			>
+				{/* Pulled down, the sky goes on above the picture. */}
+				{pulls && <View style={{ position: "absolute", top: -600, left: 0, right: 0, height: 601, backgroundColor: "#0B1022" }} />}
 				<View style={{ height: total, overflow: "hidden" }}>
 					<Animated.Image
 						source={SCENES[scene]}
@@ -233,6 +268,7 @@ export function World({
 			</Animated.ScrollView>
 			{/* Keeps the clock readable once the page has scrolled under it. */}
 			{under !== "picture" && <View style={{ position: "absolute", top: 0, left: 0, right: 0, height: top, backgroundColor: past ? theme.background : "#070B1CB8" }} />}
+			{pulls && <PullLotus scroll={scroll} busy={busy} loading={loading} top={top} />}
 		</View>
 	);
 }

@@ -1,3 +1,4 @@
+import LifeSyncDay from "@/modules/lifesync-day";
 import Constants from "expo-constants";
 import {
 	activeWeekdays,
@@ -529,6 +530,8 @@ export class NotificationService {
 			Math.min(HABIT_REMINDER_HORIZON_DAYS, Math.floor(MAX_REMINDERS_PER_HABIT / times.length))
 		);
 		const now = Date.now();
+		// A real alarm where iPhone has them; the notification then only carries the buttons.
+		const rings = !!habit.alarmEnabled && (await this.canRing());
 		// The same painting it has on the day's scroll.
 		const look: Look = {
 			...LOOKS.valley,
@@ -553,13 +556,14 @@ export class NotificationService {
 
 				const suffix = label(i);
 				const count = times.length > 1 ? `${i + 1} of ${times.length} today. ` : "";
+				const rang = rings && (await LifeSyncDay!.setAlarm!(`${habit.id}|${toDayKey(day)}|${i}`, at.getTime(), habit.name, sound, habit.color ?? ""));
 				const id = await this.scheduleNotification(
 					title,
 					suffix ? `${body} ${suffix}` : body,
 					{ type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
 					{ ...reminderData, day: toDayKey(day) },
 					channelId,
-					sound,
+					rang ? false : sound,
 					HABIT_CATEGORY,
 					{ ...look, title: habit.name, body: `${count}${question || words[prefs.tone].habit}` }
 				);
@@ -582,6 +586,7 @@ export class NotificationService {
 	/** Drop a habit's remaining reminders for one day, e.g. once it's done. */
 	static async cancelHabitRemindersOnDate(habitId: string, date: Date): Promise<void> {
 		const key = toDayKey(date);
+		await LifeSyncDay?.clearAlarms?.(`${habitId}|${key}|`);
 		const scheduled = await this.getAllScheduledNotifications();
 		for (const notif of scheduled) {
 			const data = notif.content.data;
@@ -656,6 +661,7 @@ export class NotificationService {
 
 	// Cancel every reminder belonging to a habit, found by its data payload.
 	static async cancelHabitNotifications(habitId: string): Promise<void> {
+		await LifeSyncDay?.clearAlarms?.(`${habitId}|`);
 		const scheduled = await this.getAllScheduledNotifications();
 		for (const notif of scheduled) {
 			const data = notif.content.data;
@@ -667,6 +673,7 @@ export class NotificationService {
 
 	// Cancel every habit reminder, leaving bills/water/timers untouched.
 	static async cancelAllHabitNotifications(): Promise<void> {
+		await LifeSyncDay?.clearAlarms?.("");
 		const scheduled = await this.getAllScheduledNotifications();
 		for (const notif of scheduled) {
 			if (notif.content.data?.type === "habit_reminder") {
@@ -792,7 +799,17 @@ export class NotificationService {
 	 * not a true full-screen alarm: waking the screen with an alarm UI needs
 	 * USE_FULL_SCREEN_INTENT and a native activity, which this app does not have.
 	 */
+	/** iPhone, from iOS 26: alarms that ring in Silent mode. Asks for them the first time. */
+	static async canRing(): Promise<boolean> {
+		return !!LifeSyncDay?.setAlarm && !!(await LifeSyncDay.canRing?.());
+	}
+
 	static async scheduleTestAlarm(seconds: number = 10): Promise<string> {
+		if (Platform.OS === "ios") {
+			const { sound } = await this.resolveHabitSound({ alarmEnabled: true });
+			if ((await this.canRing()) && (await LifeSyncDay!.setAlarm!("test|", Date.now() + seconds * 1000, "Test alarm", sound, "#F87171"))) return "alarm";
+			return this.scheduleNotification("⏰ Test Alarm", "If you can hear this, alarms work.", { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds }, { type: "alarm_test" }, ALARM_CHANNEL_ID, sound, undefined, { ...LOOKS.valley, art: "place:alarm", title: "An alarm" });
+		}
 		return this.scheduleNotification(
 			"⏰ Test Alarm",
 			"If you can hear this, alarm delivery is working.",

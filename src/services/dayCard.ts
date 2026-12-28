@@ -210,7 +210,7 @@ export async function tickEverywhere(habitId: string, by: 1 | -1): Promise<void>
 	habit.done = Math.max(0, Math.min(habit.target, habit.done + by));
 	await writeHabitSnapshot(snap);
 	await refreshDay();
-	if (Platform.OS === "android") await Promise.all([refreshHabitWidget(snap), refreshGameWidgets()]);
+	await Promise.all([refreshHabitWidget(snap), refreshGameWidgets()]);
 }
 
 /** "Skip for now": the others come first. */

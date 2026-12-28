@@ -17,6 +17,7 @@
 			"icon": { "light": "./assets/images/icon.png", "dark": "./assets/images/app-icons/ios/lotus-dark.png", "tinted": "./assets/images/app-icons/ios/lotus-tinted.png" },
 			"supportsTablet": true,
 			"bundleIdentifier": "com.matrix122001.HabitTrackerApp",
+			"runtimeVersion": "ios-1",
 			"infoPlist": {
 				"ITSAppUsesNonExemptEncryption": false
 			}

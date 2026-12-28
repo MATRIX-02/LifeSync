@@ -50,6 +50,7 @@ import { useSyncManager } from "@/src/hooks/useSyncManager";
 import { useWidgetSync } from "@/src/widgets/widgetSync";
 import { AudioService } from "@/src/services/audioService";
 import { useBloomSync } from "@/src/services/bloomSync";
+import { useLookSync } from "@/src/services/lookSync";
 import { useDayCard } from "@/src/services/dayCard";
 import { watchLive } from "@/src/services/liveActivity";
 import { preparePushLooks } from "@/src/services/notificationLook";
@@ -299,6 +300,7 @@ function RootLayoutNav({ onReady }: { onReady: (ready: boolean) => void }) {
 	// Initialize sync manager - handles fetching/syncing data with Supabase
 	const { syncState, isFetching } = useSyncManager();
 	useBloomSync(isInitialized ? user?.id : undefined);
+	useLookSync(isInitialized ? user?.id : undefined);
 	useWidgetSync(theme);
 	useDayCard();
 

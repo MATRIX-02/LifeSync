@@ -91,13 +91,15 @@ Android channels (`habit-reminders`, `hydration-reminders`, `pomodoro-timer`, `f
 
 **Today card on iPhone** (`modules/lifesync-day`, `onIphone` in `dayCard.ts`): a Live Activity with the same words and buttons. iPhone ends it after 8 hours and only takes a new one while the app is open, so opening the app after 4 hours renews it. Buttons need iOS 17: `DayPress.swift` runs inside the app, started unseen, and hands the press to `listenForDayPresses` (`index.js`). `plugins/withDayActivity.js` adds the Swift to the extension and to the app; it must be listed before `expo-live-activity`. The extension can't read the app's files: its pictures are `assets/liveActivity/`, made by `scripts/generate-day-thumbs.mjs` (rerun when a painting changes). Compiles on GitHub (3.1.0); not yet tried on a phone.
 
+**iPhone alarms** (`HabitAlarms.swift` in `modules/lifesync-day`): a habit with `alarmEnabled` rings through AlarmKit from iOS 26, also in Silent mode, and its notification is then silent. Before iOS 26, or without permission, it is a notification with the alarm tone. A picture on an iPhone notification needs `uri` and `typeHint`; `url` and `type` are Android's.
+
 **What the user chose** (Settings > Reminders: types, tone, picture, snooze, times) is in `notifyPrefsStore`. Read it with `notifyPrefs()`, which gives Classic its old behaviour, and change it with `changeNotifyPrefs()`, which plans everything again: a planned notification keeps the words and picture it was planned with.
 
 **Beside the camera.** `showLive` / `hideLive` (`liveActivity.ts`) show what is running now (workout and rest, fast, update download): a Live Update on Android 16+, a Live Activity on iPhone (`expo-live-activity`, only `require`d on iOS), a quiet notification on older Androids. Its buttons reach `onLivePress` only while the app runs, and must do exactly what the page does. Android hides the chip while the app counts as on screen, which can include a home screen with the habits widget. iPhone ends one after 8 hours, so longer fasts don't show there.
 
 **Asking on iPhone.** iPhone shows its permission question once, so it waits for the first reminder (`mayAsk` in `app/_layout.tsx`, `askOnIphone` in the service). Don't call `requestPermissions()` at launch or sign-in there. Android is asked when the app opens.
 
-**`Habit.alarmEnabled` and `ringtoneEnabled` are inert.** Both modals toggle and persist them, and `AudioService.playRingtone()` exists, but nothing reads either flag — the alarm feature is unimplemented UI.
+**`Habit.ringtoneEnabled` is inert**: it is saved, but nothing reads it. `alarmEnabled` picks the alarm tone and channel (`resolveHabitSound`).
 
 ## Conventions
 
@@ -115,6 +117,7 @@ Android channels (`habit-reminders`, `hydration-reminders`, `pomodoro-timer`, `f
 
 - **XP is derived, never stored.** `src/services/game/xp.ts` is pure and recomputes level, streak and stats from habit logs, workouts and transactions, so history counts and undo takes XP back. The one stored part is `bank` (collected quests, XP of deleted habits), added with `bankXp` / `claimQuest` under a name that counts once (`quest:<day>:<id>`, `habit:<id>`); `bankedXp` is its sum.
 - **Saved to the account:** `services/bloomSync.ts` joins the phone's bank, quests, character, 66 days, `readStore` and sittings with `bloom_progress`, `bloom_xp` and `calm_sittings` (`scripts/bloom-progress.sql`). A new thing to keep must be joinable in any order without counting twice (`join`). It uses `supabaseDirect`, not the write queue; without the tables all of it stays on the phone.
+- **The look follows the account:** `services/lookSync.ts` saves design, theme, accent and text size to `bloom_progress.look` (`scripts/bloom-look.sql`). Only a phone that hasn't chosen a design takes it over; `DesignChooser` waits for `useLookKnown`.
 - Changing a rule in `xp.ts` changes everyone's level.
 - It needs **complete** history: `habit_logs` and `finance_transactions` load through `fetchAllRows` because Supabase returns at most 1,000 rows per request.
 - `useGameProgress()` is the only way screens should read XP (one shared cached result).
@@ -143,6 +146,7 @@ Android channels (`habit-reminders`, `hydration-reminders`, `pomodoro-timer`, `f
 - **Read** (`app/(tabs)/read.tsx`, `bloom/read/`, `src/data/reads.ts`): a pile of books, each a short read that ends in a habit (`bloomUiStore.seed` opens it in the habit form). The words are our own; never copy a book's text or another app's summaries. Progress is in `readStore` and saved by `bloomSync`.
 - **Icon and opening** (both designs): the mark is `src/constants/logoMark.json`, one white three-petal shape on a plain ground. `scripts/generate-bloom-icons.mjs` makes the icons from it (Lotus, Blossom, Paper); `generate-icons.py` only the older leaf ones. iPhone also gets a dark and a tinted version of each (`app-icons/ios/`); `fingerprint.config.js` leaves these out of the fingerprint. Tapping the icon plays `plugins/withAnimatedSplash.js` (Android 12+, native, needs a new build), then `OpeningScreen` opens the petals onto the app. It moves transforms only, because the first screen is still mounting; `SplashScreen.hideAsync()` waits until it is drawn.
 - **Switched-off modules:** `useModuleRedirect` sends their screen elsewhere, only when focused. Bloom keeps every tab mounted, and two redirects at once fail ("REPLACE was not handled").
+- **Pull to reload** on iPhone is `PullLotus`, a drop from the notch or island, drawn by `World` in place of `RefreshControl` (which hides behind the camera). The lotus menu's petals fit their words with `fitFace` (`petalFace.tsx`): check any new label there.
 - **Traps:** in a full-screen modal use `useKeyboardHeight` (not `KeyboardAvoidingView`), and move sheets with a transform (an entering animation keeps a stale height). `easeOut` in `motion.ts` is React Native's and crashes inside a Reanimated animation: use Reanimated's `Easing`. `PressableScale` puts `style` on an inner view, so `flex: 1` needs a wrapping `View`. `SafeAreaFrame` zeroes insets inside screens: use `useTopInset()`, or `clearOfNotch(gap)` in a full-screen modal. `fontFamily: undefined` in a style beats `AppText`'s font.
 - **Leagues** (`docs/LEAGUES.md`, `scripts/leagues.sql`): the server works out points from saved activity; the app never sends a score. Entry points stay hidden while the SQL hasn't been run (`status: "unavailable"`). Call the functions through `supabaseDirect`, never the queued client.
 
@@ -153,6 +157,10 @@ Android channels (`habit-reminders`, `hydration-reminders`, `pomodoro-timer`, `f
 - Drawings are SVG strings and need an explicit `width` / `height`, or they're fitted into a square. A `flex` weight is cut to a whole number, so use 0-100, not 0-1.
 - `refreshGameWidgets` / `syncGame` in `widgetSync.ts` redraw them; taps with the app closed run in `widgetTaskHandler.tsx`.
 - A widget opens the app with `lifesync://<tab>`. The router waits only 150 ms for the link, so `+native-intent.ts` asks again; test links with the app closed, in a release build.
+
+## Home screen widgets (iPhone)
+
+`modules/lifesync-day/widgets/HomeWidgets.swift` (Today and Money) lives in the same extension as the Today card. `scripts/ios-extras.mjs`, run after prebuild by `build-ios.yml`, puts it there, adds the alarm text to `Info.plist` and signs the unsigned build with the app group, so the tool that installs it knows to ask for one. It is not a config plugin because plugins count in Android's fingerprint. The app writes what they show with `saveIphoneWidgets` (`widgetSync.ts`) through `SharedStore.swift`. Compiles only on GitHub.
 
 ## Removed: Study Hub
 
@@ -165,6 +173,7 @@ Tag-driven: pushing to `main` releases nothing. `npm run release -- patch|minor|
 - `plugins/withFreshUpdatesResources.js` must stay: without it an incremental release build keeps an old asset list, and the app stops at launch on the first new font. Debug builds don't show it, so open the release APK once before publishing.
 - The iPhone build stays on Xcode 26 (`build-ios.yml`): built with Xcode 27 the app closes at launch until Expo is upgraded to 58 or newer.
 - Over-the-air updates: `node scripts/ota.mjs --message "..."`, never `eas update` itself (EAS refuses more than 1,000 files). Don't touch `scripts` in `package.json` between APKs: it changes the fingerprint and the update reaches nobody.
+- **iPhone updates** go to `expo.ios.runtimeVersion` ("ios-1"), because the fingerprint differs between GitHub's Mac and this PC. After building an .ipa from a commit run `node scripts/ota.mjs --ios-built` and commit `ios-runtime.json`; `ota.mjs` skips iPhone when the native parts changed since. A native change needs the next name ("ios-2") and a new install.
 - `useAutoUpdate` fetches and switches to over-the-air updates. It never switches on leaving the app (photo picker, Google sign-in and UPI leave it too), during a workout or after typing; a screen with something to lose calls `useHoldUpdate()`.
 - Never build a release with the debug key - it can't install over existing installs. The workflow refuses to.
 - Release notes are for users: plain language, grouped by module, no file paths.

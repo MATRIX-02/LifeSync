@@ -8,6 +8,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { useEffect } from "react";
 import { Platform } from "react-native";
+import LifeSyncDay from "@/modules/lifesync-day";
 import { supabaseDirect } from "../config/supabase";
 import { useFinanceCategoryStore } from "../context/financeCategoryStore";
 import { useFinanceStore } from "../context/financeStoreDB";
@@ -183,13 +184,32 @@ async function redraw(widgetName: string, render: (info: { width: number; height
 	}
 }
 
+/** iPhone's widgets draw themselves (HomeWidgets.swift) from what the app leaves for them. */
+async function saveIphoneWidgets() {
+	if (!LifeSyncDay?.setWidgets) return;
+	const [habits, money, colors] = await Promise.all([readHabitSnapshot(), readFinanceSnapshot(), readWidgetColors()]);
+	const slim = (list: WidgetHabit[]) => list.map(({ id, name, color, done, target }) => ({ id, name, color, done, target }));
+	LifeSyncDay.setWidgets(
+		JSON.stringify({
+			date: habits.date,
+			signedIn: habits.signedIn,
+			habits: slim(habits.habits),
+			ahead: Object.fromEntries(Object.entries(habits.ahead ?? {}).map(([day, list]) => [day, slim(list)])),
+			money: money.signedIn ? { month: money.month, currency: money.currency, spent: money.monthSpent, income: money.monthIncome, today: money.todaySpent } : undefined,
+			colors: Object.fromEntries(Object.entries(colors).filter(([, c]) => typeof c === "string")),
+		}),
+	);
+}
+
 export async function refreshHabitWidget(snap?: HabitSnapshot, colors?: WidgetColors) {
+	if (Platform.OS === "ios") return saveIphoneWidgets();
 	const s = snap ?? (await readHabitSnapshot());
 	const c = colors ?? (await readWidgetColors());
 	await redraw(TODAY_HABITS_WIDGET, (info) => renderHabitWidget(s, c, info.width));
 }
 
 export async function refreshFinanceWidget(snap?: FinanceSnapshot, colors?: WidgetColors) {
+	if (Platform.OS === "ios") return saveIphoneWidgets();
 	const s = snap ?? (await readFinanceSnapshot());
 	const c = colors ?? (await readWidgetColors());
 	await redraw(FINANCE_WIDGET, (info) => renderFinanceWidget(s, c, info));
@@ -225,7 +245,7 @@ export function useWidgetSync(theme: Theme): void {
 	const colorKey = Object.values(colors).join();
 
 	useEffect(() => {
-		if (Platform.OS !== "android") return;
+		if (Platform.OS !== "android" && !LifeSyncDay?.setWidgets) return;
 		void writeWidgetColors(colors);
 
 		const syncHabits = debounce(async () => {

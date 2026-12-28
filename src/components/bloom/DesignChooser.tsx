@@ -5,6 +5,7 @@ import { useAuthStore } from "@/src/context/authStore";
 import { AppDesign, useGameStore } from "@/src/context/gameStore";
 import { Theme, useColors } from "@/src/context/themeContext";
 import { useGameProgress, useGameReady } from "@/src/hooks/useGameProgress";
+import { useLookKnown } from "@/src/services/lookSync";
 import { labelOn } from "@/src/utils/color";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSegments } from "expo-router";
@@ -20,7 +21,9 @@ export function DesignChooser() {
 	const signedIn = useAuthStore((s) => !!s.user);
 	const inApp = useSegments()[0] === "(tabs)";
 	const ready = useGameReady();
-	if (design !== null || !signedIn || !inApp || !ready) return null;
+	// The account may already know: then there is nothing to ask.
+	const known = useLookKnown(useAuthStore((s) => s.user?.id));
+	if (design !== null || !signedIn || !inApp || !ready || !known) return null;
 	return <Chooser />;
 }
 

@@ -849,7 +849,9 @@ export default function SettingsScreen() {
 			await NotificationService.sendTestReminder(3);
 			Alert.success(
 				"Test reminder on its way",
-				"It arrives in 3 seconds with your default reminder tone, plus Done and Snooze buttons.",
+				Platform.OS === "ios"
+					? "It arrives in 3 seconds with your default reminder tone. In Silent mode or a Focus, iPhone shows it without sound."
+					: "It arrives in 3 seconds with your default reminder tone, plus Done and Snooze buttons.",
 			);
 		} catch (error) {
 			Alert.alert(
@@ -874,7 +876,15 @@ export default function SettingsScreen() {
 
 			const diag =
 				await NotificationService.getAlarmDiagnostics();
-			await NotificationService.scheduleTestAlarm(10);
+			const kind = await NotificationService.scheduleTestAlarm(10);
+			if (Platform.OS === "ios") {
+				return Alert.alert(
+					kind === "alarm" ? "It rings in 10 seconds" : "It arrives in 10 seconds",
+					kind === "alarm"
+						? "This is a real alarm: it also rings in Silent mode. Lock the screen to try it."
+						: "On this iPhone an alarm is a notification with a long tone, so Silent mode and a Focus keep it quiet. Alarms that always ring need iOS 26 and your permission: Settings > Apps > LifeSync > Alarms.",
+				);
+			}
 
 			Alert.alert(
 				"Test Alarm Scheduled",

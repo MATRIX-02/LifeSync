@@ -86,7 +86,8 @@ export async function attachmentFor(file: string) {
 	try {
 		const copy = `${FileSystem.cacheDirectory}${file}-${Date.now()}-${Math.round(Math.random() * 1e6)}.jpg`;
 		await FileSystem.copyAsync({ from: `${FOLDER}${file}-wide.jpg`, to: copy });
-		return [{ identifier: file, url: copy, type: "public.jpeg" }];
+		// The types say url and type; the iPhone code reads uri and typeHint.
+		return [{ identifier: file, url: copy, type: "public.jpeg", uri: copy, typeHint: "public.jpeg" }];
 	} catch {
 		return undefined;
 	}

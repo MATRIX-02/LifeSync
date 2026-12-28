@@ -664,7 +664,7 @@ function withAccent(theme: Theme, accent: string | null): Theme {
 	};
 }
 const byId = (id: ThemeId) => THEMES.find((t) => t.id === id)!;
-const isThemeMode = (v: string): v is ThemeMode => v === "system" || THEMES.some((t) => t.id === v);
+export const isThemeMode = (v: string): v is ThemeMode => v === "system" || THEMES.some((t) => t.id === v);
 
 // Before named themes the stored value was just "light" | "dark" | "system".
 const LEGACY: Record<string, ThemeMode> = { dark: "lotus", light: "lotus-light" };

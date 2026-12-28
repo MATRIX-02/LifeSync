@@ -5,15 +5,23 @@ import { getDemo } from "@/src/data/exercise3d/library";
 import { THUMBS } from "@/src/data/exercise3d/thumbs";
 import type { MuscleGroup } from "@/src/types/workout";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { File, Paths } from "expo-file-system";
 import React from "react";
-import { Image, Text, View } from "react-native";
+import { Image, ImageSourcePropType, Platform, Text, View } from "react-native";
+
+/** Updates leave these pictures out (scripts/ota.mjs). Android then finds them by itself; on iPhone they are read from the app. */
+function thumb(id: string): ImageSourcePropType {
+	const found = THUMBS[id];
+	if (Platform.OS !== "ios" || !found || Image.resolveAssetSource(found)?.uri) return found;
+	return { uri: new File(Paths.bundle, "assets/assets/exercise3d/thumbs", `${id}.webp`).uri };
+}
 
 /** The exercise being done, small. */
 export function ExerciseThumb({ id, size = 64 }: { id: string; size?: number }) {
 	const theme = useColors();
 	const demo = getDemo(id);
 	return demo ? (
-		<Image source={THUMBS[demo.id]} style={{ width: size, height: size }} fadeDuration={0} accessible={false} />
+		<Image source={thumb(demo.id)} style={{ width: size, height: size }} fadeDuration={0} accessible={false} />
 	) : (
 		<View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
 			<Ionicons name="body-outline" size={size * 0.45} color={theme.textMuted} />

@@ -10,7 +10,7 @@ import { PlaceId, PLACES as PAINTINGS } from "@/src/data/habitPlaces";
 import { labelOn, mix } from "@/src/utils/color";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { usePathname, useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
 	FadeIn,
@@ -24,7 +24,9 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { ClipPath, Defs, G, Image as SvgImage, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 import { MyCharacterAvatar } from "../CharacterArt";
+import { textScaleFor, useDisplayPrefsStore } from "@/src/context/displayPrefsStore";
 import { petalPath } from "../LotusBloom";
+import { fitFace, Pollen, useSway } from "./petalFace";
 
 export const BAR_HEIGHT = 62;
 const HEIGHT = BAR_HEIGHT;
@@ -181,6 +183,7 @@ export function WorldBar() {
 						{items.slice(half)}
 					</View>
 					<View style={s.dock} pointerEvents="box-none">
+						{shown && <Pollen open={open} color={theme.primary} />}
 						{shown &&
 							petals.map((p, i) => (
 								<AddPetal
@@ -194,7 +197,9 @@ export function WorldBar() {
 									}}
 								/>
 							))}
-						<LotusButton open={open} theme={theme} onPress={() => setOpen((o) => !o)} />
+						<View style={{ zIndex: 2000 }}>
+							<LotusButton open={open} theme={theme} onPress={() => setOpen((o) => !o)} />
+						</View>
 					</View>
 				</>
 			)}
@@ -250,21 +255,22 @@ interface Petal {
 	length: number;
 	/** Half its width. */
 	w: number;
-	/** Where its words are, from the tip. Those at the back stay clear of the front ring. */
-	face: number;
+	/** Where its words may be, from the tip. Those at the back stay clear of the front ring. */
+	face: [number, number];
 }
 
 /** A tall ring at the back and a short one in front, spread to fit the phone. */
 function lotusOf(back: Action[], front: Action[], width: number): Petal[] {
 	const reach = Math.min(width, 440) / 2 - 8;
 	const spread = (n: number, most: number, step: number) => Math.min(most, ((n - 1) * step) / 2);
-	const ring = (list: Action[], most: number, step: number, length: number, w: number, face: number) => {
+	const ring = (list: Action[], most: number, step: number, length: number, w: number, face: [number, number]) => {
 		const side = spread(list.length, most, step);
 		return list.map((action, i) => ({ action, angle: list.length === 1 ? 0 : -side + (2 * side * i) / (list.length - 1), length, w, face }));
 	};
 	const tall = Math.min(236, reach / Math.sin((62 * Math.PI) / 180));
 	// Alone, the front ring is the whole flower.
-	return back.length ? [...ring(back, 62, 34, tall, tall * 0.215, 0.28), ...ring(front, 47, 47, tall * 0.57, tall * 0.185, 0.38)] : ring(front, 47, 47, tall * 0.8, tall * 0.21, 0.36);
+	return back.length ? [...ring(back, 62, 34, tall, tall * 0.29, [0.18, 0.32]), ...ring(front, 52, 52, tall * 0.6, tall * 0.25, [0.32, 0.46])]
+		: ring(front, 50, 50, tall * 0.8, tall * 0.3, [0.3, 0.5]);
 }
 
 /** One petal, painted with the place it leads to. */
@@ -273,19 +279,30 @@ function AddPetal({ action, angle, length, w, face, index, open, onPress }: Peta
 	useEffect(() => {
 		t.value = open ? withDelay(index * 24, withSpring(1, SPRING)) : withTiming(0, { duration: 170, reduceMotion: ReduceMotion.System });
 	}, [index, open, t]);
+	const sway = useSway(index, open);
+	const press = useSharedValue(0);
 	const style = useAnimatedStyle(() => ({
 		opacity: Math.min(1, t.value * 2),
-		transform: [{ rotate: `${angle * t.value}deg` }, { scale: 0.3 + 0.7 * t.value }],
+		transform: [{ rotate: `${(angle + sway.value) * t.value}deg` }, { scale: (0.3 + 0.7 * t.value) * (1 + 0.06 * press.value) }],
 	}));
+	const textScale = textScaleFor(useDisplayPrefsStore((st) => st.textSize));
+	const fit = useMemo(() => fitFace(w, length, angle, action.label, face, textScale), [w, length, angle, action.label, face, textScale]);
 	const outline = petalPath(w, length);
 	// The painting and the words stay upright on a leaning petal.
-	const middle = length * face;
+	const middle = fit.y;
 	const size = length * 0.92;
 	const id = `petal-${action.key}`;
 	return (
+		// The short ones stand in front, and in each ring the middle one.
 		// Only the wide end takes touches: the petals overlap towards the base.
-		<Animated.View style={[petal.box, { width: w * 2, height: length }, style]} pointerEvents={open ? "box-none" : "none"}>
-			<Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={action.label} style={{ height: length * 0.66 }}>
+		<Animated.View style={[petal.box, { width: w * 2, height: length, zIndex: Math.round((300 - length) * 4 - Math.abs(angle)) }, style]} pointerEvents={open ? "box-none" : "none"}>
+			<Pressable
+				onPress={onPress}
+				onPressIn={() => (press.value = withSpring(1, SPRING))}
+				onPressOut={() => (press.value = withSpring(0, SPRING))}
+				accessibilityRole="button"
+				accessibilityLabel={action.label}
+				style={{ height: length * 0.66 }}>
 				<Svg width={w * 2} height={length} style={{ position: "absolute" }}>
 					<Defs>
 						<ClipPath id={`${id}-cut`}>
@@ -313,9 +330,9 @@ function AddPetal({ action, angle, length, w, face, index, open, onPress }: Peta
 					</G>
 					<Path d={outline} fill="none" stroke={mix(action.color, "#FFFFFF", 0.45)} strokeWidth={2.5} />
 				</Svg>
-				<View style={[petal.face, { top: middle - 24, transform: [{ rotate: `${-angle}deg` }] }]}>
+				<View style={[petal.face, { top: middle - 24, transform: [{ rotate: `${-angle}deg` }, { scale: fit.scale }] }]}>
 					<Ionicons name={action.icon as any} size={23} color="#FFFFFF" />
-					<Text style={petal.word}>{action.label}</Text>
+					<Text style={petal.word} allowFontScaling={false} numberOfLines={1}>{action.label}</Text>
 				</View>
 			</Pressable>
 		</Animated.View>
@@ -324,7 +341,7 @@ function AddPetal({ action, angle, length, w, face, index, open, onPress }: Peta
 
 const petal = StyleSheet.create({
 	box: { position: "absolute", bottom: ROOT - 10, transformOrigin: "50% 100%" },
-	face: { position: "absolute", left: -10, right: -10, height: 48, alignItems: "center", justifyContent: "center" },
+	face: { position: "absolute", left: -30, right: -30, height: 48, alignItems: "center", justifyContent: "center" },
 	word: { fontSize: 13.5, fontWeight: "700", color: "#FFFFFF", marginTop: 2, textShadowColor: "#070B1C", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
 });
 

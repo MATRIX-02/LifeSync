@@ -66,4 +66,6 @@ Every 7 days, repeat step 4 with the same (or a newer) .ipa. Your data is kept.
 
 ## Android-only features
 
-Not available on iOS - Apple doesn't allow them: automatic transaction detection (SMS reading and notification listening) and home screen widgets.
+Not available on iOS - Apple doesn't allow them: automatic transaction detection (SMS reading and notification listening).
+
+Widgets: hold the home screen, Edit, Add Widget, LifeSync. If they keep saying "Open LifeSync", the tool that installed the app left out its app group, and they can't read what the app saves.

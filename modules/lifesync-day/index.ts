@@ -32,6 +32,13 @@ declare class LifeSyncDay extends NativeModule<{ onPress: () => void }> {
 	/** `fresh` puts up a new card; only works while the app is open. */
 	show(card: DayCard, fresh: boolean): Promise<void>;
 	hide(): Promise<void>;
+	/** What the home screen widgets show, as JSON (HomeWidgets.swift). Missing in builds before 3.2. */
+	setWidgets?(snapshot: string): boolean;
+	/** Real alarms: iOS 26 and the person's permission. Asks the first time. */
+	canRing?(): Promise<boolean>;
+	setAlarm?(key: string, at: number, title: string, sound: string, color: string): Promise<boolean>;
+	/** Every alarm whose key starts with this. */
+	clearAlarms?(prefix: string): Promise<void>;
 	/** Presses not handed out yet, also from while the app was closed. */
 	takePresses(): DayPress[];
 	/** Lets the phone put the app back to sleep. */

@@ -1,5 +1,6 @@
 import ActivityKit
 import ExpoModulesCore
+import WidgetKit
 
 struct DayCardRecord: Record {
   @Field var day: String = ""
@@ -77,6 +78,26 @@ public class LifeSyncDayModule: Module {
       for shown in Activity<DayAttributes>.activities {
         await shown.end(nil, dismissalPolicy: .immediate)
       }
+    }
+
+    // What the home screen widgets show. False: this install can't share with them.
+    Function("setWidgets") { (snapshot: String) -> Bool in
+      let saved = SharedStore.write(snapshot)
+      WidgetCenter.shared.reloadAllTimelines()
+      return saved
+    }
+
+    // Alarms that ring in Silent mode (iOS 26). Asks the first time.
+    AsyncFunction("canRing") { () async -> Bool in
+      await HabitAlarms.ask()
+    }
+
+    AsyncFunction("setAlarm") { (key: String, at: Double, title: String, sound: String, color: String) async -> Bool in
+      await HabitAlarms.set(key: key, at: Date(timeIntervalSince1970: at / 1000), title: title, sound: sound, color: color)
+    }
+
+    AsyncFunction("clearAlarms") { (prefix: String) async -> Void in
+      await HabitAlarms.clear(prefix: prefix)
     }
 
     // Each press is handed out once.
