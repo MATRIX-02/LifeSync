@@ -66,11 +66,15 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            ENABLE_DEBUG_DYLIB=NO \
+            ENABLE_PREVIEWS=NO \
             build
 
       - name: Package .ipa
         run: |
           APP=$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          # In a file of its own the widgets' code could stay unsigned and never start.
+          if find "$APP/PlugIns" -name "*.debug.dylib" | grep .; then echo "The extension was built for debugging"; exit 1; fi
           node scripts/ios-extras.mjs --sign "$APP"
           mkdir -p dist/Payload
           cp -R "$APP" dist/Payload/
