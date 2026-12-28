@@ -1,3 +1,4 @@
+import { BackHandler } from "@/src/utils/back";
 import { useOpenStyles } from "@/src/components/bloom/open";
 import { Alert } from "@/src/components/CustomAlert";
 import { MuscleBodyMap } from "@/src/components/muscle-map";
@@ -28,7 +29,6 @@ import { useFocusEffect } from "@react-navigation/native"; // not expo-router's:
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
-	BackHandler,
 	ActionSheetIOS,
 	Dimensions,
 	Image,

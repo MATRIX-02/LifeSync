@@ -1,4 +1,5 @@
 import { useTopInset } from "@/src/components/SafeAreaFrame";
+import { EdgeSwipe } from "@/src/components/bloom/world/EdgeSwipe";
 import { WorldBar } from "@/src/components/bloom/world/WorldBar";
 import { useIsBloom } from "@/src/context/gameStore";
 import { useModuleStore } from "@/src/context/moduleContext";
@@ -39,32 +40,34 @@ function BloomLayout() {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 	return (
-		<Tabs
-			backBehavior="history"
-			tabBar={() => <WorldBar />}
-			screenOptions={({ route, navigation }) => {
-				const state = navigation.getState();
-				return {
-					headerShown: false,
-					animation: "fade",
-					transitionSpec: FADE,
-					sceneStyleInterpolator: over(state.routes[state.index]?.key === route.key),
-				};
-			}}
-		>
-			{ROUTES.map((name) => (
-				<Tabs.Screen
-					key={name}
-					name={name}
-					options={{
-						sceneStyle: {
-							backgroundColor: theme.background,
-							paddingTop: FULL_BLEED.includes(name) ? 0 : top,
-						},
-					}}
-				/>
-			))}
-		</Tabs>
+		<EdgeSwipe>
+			<Tabs
+				backBehavior="history"
+				tabBar={() => <WorldBar />}
+				screenOptions={({ route, navigation }) => {
+					const state = navigation.getState();
+					return {
+						headerShown: false,
+						animation: "fade",
+						transitionSpec: FADE,
+						sceneStyleInterpolator: over(state.routes[state.index]?.key === route.key),
+					};
+				}}
+			>
+				{ROUTES.map((name) => (
+					<Tabs.Screen
+						key={name}
+						name={name}
+						options={{
+							sceneStyle: {
+								backgroundColor: theme.background,
+								paddingTop: FULL_BLEED.includes(name) ? 0 : top,
+							},
+						}}
+					/>
+				))}
+			</Tabs>
+		</EdgeSwipe>
 	);
 }
 

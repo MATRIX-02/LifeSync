@@ -13,7 +13,7 @@ import { useAllowed } from "./status";
 
 /** Whether the phone may remind you, and what it sounds like. */
 export function RemindersPage({ onBack, onSound }: { onBack: () => void; onSound: (kind: SoundKind, id: string) => void }) {
-	const [allowed, setAllowed] = useAllowed();
+	const [allowed, setAllowed, unasked] = useAllowed();
 	const [kind, setKind] = useState<SoundKind>("reminder");
 	const [all, setAll] = useState(false);
 	const prefs = useSoundPrefsStore();
@@ -35,7 +35,7 @@ export function RemindersPage({ onBack, onSound }: { onBack: () => void; onSound
 		<Page title="Reminders" onBack={onBack}>
 			<Toggle
 				label="Reminders on this phone"
-				hint={allowed === false ? "Your phone is blocking them" : "Habits, bills, water and timers"}
+				hint={allowed === false ? (unasked ? "Not turned on yet" : "Your phone is blocking them") : "Habits, bills, water and timers"}
 				icon="notifications-outline"
 				value={allowed !== false}
 				onChange={toggle}

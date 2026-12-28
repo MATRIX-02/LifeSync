@@ -20,7 +20,7 @@ import {
 } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
-import { ActivityIndicator, StatusBar, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Platform, StatusBar, StyleSheet, View } from "react-native";
 import "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -103,14 +103,18 @@ export default function RootLayout() {
 	// moment the store finishes loading.
 	const habitsHasLoaded = useHabitStore((state) => state.hasLoaded);
 
+	// On iPhone the question waits until a habit has a reminder.
+	const mayAsk = useHabitStore((s) => Platform.OS !== "ios" || s.habits.some((h) => !h.isArchived && h.notificationEnabled && h.notificationTime));
+
 	// Permissions and handlers only. The rescheduling below deliberately does
 	// NOT live here - see the next effect.
 	useEffect(() => {
 		NotificationService.setNotificationHandler();
 		AudioService.setAudioMode();
-
+	}, []);
+	useEffect(() => {
 		(async () => {
-			const permitted = await NotificationService.requestPermissions();
+			const permitted = mayAsk ? await NotificationService.requestPermissions() : (await Notifications.getPermissionsAsync()).granted;
 			setNotificationsPermitted(permitted);
 			console.log(
 				permitted
@@ -118,7 +122,7 @@ export default function RootLayout() {
 					: "❌ Notification permissions denied",
 			);
 		})();
-	}, []);
+	}, [mayAsk]);
 
 	// Reschedule habit reminders once per launch (and design), but only after the habit store
 	// has actually loaded.

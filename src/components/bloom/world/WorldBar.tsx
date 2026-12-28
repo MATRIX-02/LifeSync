@@ -1,3 +1,4 @@
+import { BackHandler } from "@/src/utils/back";
 import AddTransactionModal from "@/src/components/finance/AddTransactionModal";
 import { useSubscriptionCheck } from "@/src/components/PremiumFeatureGate";
 import { PressableScale } from "@/src/components/PressableScale";
@@ -10,7 +11,7 @@ import { labelOn, mix } from "@/src/utils/color";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { usePathname, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { BackHandler, Keyboard, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Keyboard, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
 	FadeIn,
 	FadeOut,
@@ -37,6 +38,9 @@ const PLACES = [
 	{ path: "/finance", route: "/(tabs)/finance", module: "finance", label: "Money", icon: "wallet" },
 ] as const;
 const CALM = { path: "/calm", route: "/(tabs)/calm", module: null, label: "Calm", icon: "flower" } as const;
+
+/** The places on the bar that are always there. */
+export const TABS: string[] = [...PLACES.map((p) => p.path), "/profile"];
 
 /** The pages the bar stays on. */
 export const hasBar = (pathname: string) => ["/profile", CALM.path, "/read"].includes(pathname) || PLACES.some((p) => p.path === pathname);

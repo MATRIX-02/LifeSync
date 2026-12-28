@@ -1,3 +1,4 @@
+import { BackHandler } from "@/src/utils/back";
 import { Alert } from "@/src/components/CustomAlert";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -11,7 +12,6 @@ import React, {
 } from "react";
 import {
 	Animated,
-	BackHandler,
 	Dimensions,
 	useWindowDimensions,
 	Image,

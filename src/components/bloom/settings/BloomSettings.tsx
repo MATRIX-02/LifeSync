@@ -1,3 +1,4 @@
+import { BackHandler } from "@/src/utils/back";
 import FinanceCategorySettings from "@/src/components/finance/FinanceCategorySettings";
 import TransactionDetectionSettings from "@/src/components/finance/TransactionDetectionSettings";
 import { PressableScale } from "@/src/components/PressableScale";
@@ -12,7 +13,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useIsFocused } from "@react-navigation/native";
 import Constants from "expo-constants";
 import React, { useEffect, useState } from "react";
-import { BackHandler, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 import { ART_RATIO } from "../CharacterArt";

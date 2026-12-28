@@ -1,4 +1,5 @@
 // SplitWise - group expense splitting with real user support.
+import { BackHandler } from "@/src/utils/back";
 import { useSheetStyles } from "@/src/components/bloom/sheet";
 import { Alert } from "@/src/components/CustomAlert";
 import { useAuthStore } from "@/src/context/authStore";
@@ -20,7 +21,7 @@ import {
 } from "@/src/types/finance";
 import { useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, BackHandler, Text, View } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
 import { ChartsModal } from "./ChartsModal";
 import { COLORS, DetailTab, GROUP_TYPES, SplitWiseProps } from "./constants";
 import { ExpenseDetailModal } from "./ExpenseDetailModal";

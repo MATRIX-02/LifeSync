@@ -110,7 +110,8 @@ export class NotificationService {
 				await Notifications.getPermissionsAsync();
 			let finalStatus = existingStatus;
 
-			if (existingStatus !== "granted") {
+			// iPhone asks once and for all, so signing in is too early there.
+			if (existingStatus !== "granted" && Platform.OS !== "ios") {
 				const { status } = await Notifications.requestPermissionsAsync();
 				finalStatus = status;
 			}
@@ -217,6 +218,15 @@ export class NotificationService {
 			console.error("Error clearing push token:", error);
 		}
 	}
+
+	/**
+	 * iPhone shows its question once; after a no, only the phone's settings help. So it
+	 * waits for the first thing worth a reminder. Android is asked when the app opens.
+	 */
+	private static async askOnIphone() {
+		if (Platform.OS === "ios") await this.requestPermissions();
+	}
+
 	// Local notifications work on emulators too; only push tokens need a real
 	// device, and registerPushToken() checks that itself. (A device check here
 	// made every local reminder, preview and channel silently no-op on emulators.)
@@ -228,6 +238,11 @@ export class NotificationService {
 		if (existingStatus !== "granted") {
 			const { status } = await Notifications.requestPermissionsAsync();
 			finalStatus = status;
+			// Signing in left this out on iPhone, because nothing had been asked yet.
+			if (Platform.OS === "ios" && status === "granted") {
+				const { data } = await supabase.auth.getSession();
+				if (data.session) void this.registerPushToken(data.session.user.id);
+			}
 		}
 
 		// Set up notification channel for Android
@@ -293,6 +308,7 @@ export class NotificationService {
 		look: Look | null = null
 	): Promise<string> {
 		try {
+			await this.askOnIphone();
 			const notificationId = await Notifications.scheduleNotificationAsync({
 				content: await dress(
 					{
@@ -1106,6 +1122,7 @@ export class NotificationService {
 		targetHours: number,
 		startTime: Date
 	): Promise<string | null> {
+		await this.askOnIphone();
 		if (Platform.OS === "android") {
 			// Create fasting channel
 			await Notifications.setNotificationChannelAsync("fasting-timer", {
@@ -1407,6 +1424,7 @@ export class NotificationService {
 		try {
 			await this.cancelWorkoutTimer(kind);
 			if (seconds <= 0) return null;
+			await this.askOnIphone();
 			if (Platform.OS === "android") {
 				await Notifications.setNotificationChannelAsync("workout-timer", {
 					name: "Workout Timer",

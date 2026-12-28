@@ -1,3 +1,4 @@
+import { BackHandler } from "@/src/utils/back";
 import { BLOOM_DISPLAY } from "@/src/constants/bloomFonts";
 import { useIsBloom } from "@/src/context/gameStore";
 import type { Mood } from "@/src/context/reactionStore";
@@ -8,7 +9,7 @@ import { useWorkoutStore } from "@/src/context/workoutStoreDB";
 import { mix } from "@/src/utils/color";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { ReactNode, useEffect, useMemo } from "react";
-import { AccessibilityInfo, BackHandler, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
 	Easing,
 	FadeIn,

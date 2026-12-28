@@ -5,7 +5,7 @@
 // Pass a folder that holds node_modules/sharp to use that copy instead.
 // The two-leaf icons (app-icons/leaf*, light, black, ocean) come from
 // generate-icons.py. Icons are baked into the build: rebuild to see a change.
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,4 +45,21 @@ await save("favicon.png", svg(48, 0.95, mark(night.ink), night.bg));
 for (const name of ["blossom", "paper"]) {
 	await save(`app-icons/${name}.png`, svg(1024, TILE, mark(LOOKS[name].ink), LOOKS[name].bg), LOOKS[name].bg);
 	await save(`app-icons/${name}-foreground.png`, svg(1024, FRONT, mark(LOOKS[name].ink)));
+}
+
+// iPhone's other icon styles. Dark: the mark alone, on the dark ground iOS puts behind it.
+// Tinted: shades of grey on black, which iOS colours; the clear style is made from it too.
+const style = async (name, markOnly) => {
+	await sharp(markOnly).png({ compressionLevel: 9 }).toFile(join(out, `app-icons/ios/${name}-dark.png`));
+	await sharp(markOnly).flatten({ background: "#000000" }).grayscale().normalise().removeAlpha().png({ compressionLevel: 9 }).toFile(join(out, `app-icons/ios/${name}-tinted.png`));
+};
+mkdirSync(join(out, "app-icons/ios"), { recursive: true });
+await style("lotus", svg(1024, TILE, mark("#FFFFFF")));
+await style("blossom", svg(1024, TILE, mark(LOOKS.blossom.bg)));
+await style("paper", svg(1024, TILE, mark(LOOKS.paper.bg)));
+// The leaf ones only exist as pictures: the Android foreground, at the size of the tile (0.60 against 0.55).
+for (const name of ["leaf", "light", "black", "ocean"]) {
+	const big = Math.round((1024 * 0.6) / 0.55);
+	const edge = Math.floor((big - 1024) / 2);
+	await style(name, await sharp(join(out, `app-icons/${name}-foreground.png`)).ensureAlpha().resize(big, big).extract({ left: edge, top: edge, width: 1024, height: 1024 }).png().toBuffer());
 }

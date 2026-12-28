@@ -15,9 +15,18 @@ export const MODULES: Record<ModuleType, { label: string; icon: string; what: st
 /** Whether the phone lets LifeSync notify. Read again whenever the app comes back. */
 export function useAllowed() {
 	const [allowed, setAllowed] = useState<boolean | null>(null);
+	/** Never asked yet, as opposed to refused. */
+	const [unasked, setUnasked] = useState(false);
 	useEffect(() => {
 		let gone = false;
-		const read = () => void Notifications.getPermissionsAsync().then((p) => !gone && setAllowed(p.granted), () => {});
+		const read = () => void Notifications.getPermissionsAsync().then(
+				(p) => {
+					if (gone) return;
+					setAllowed(p.granted);
+					setUnasked(p.status === "undetermined");
+				},
+				() => {},
+			);
 		read();
 		const sub = AppState.addEventListener("change", (s) => s === "active" && read());
 		return () => {
@@ -25,7 +34,7 @@ export function useAllowed() {
 			sub.remove();
 		};
 	}, []);
-	return [allowed, setAllowed] as const;
+	return [allowed, setAllowed, unasked] as const;
 }
 
 /** What hasn't reached the account yet. */

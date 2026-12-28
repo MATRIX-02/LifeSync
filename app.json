@@ -14,6 +14,7 @@
 			"backgroundColor": "#0B1026"
 		},
 		"ios": {
+			"icon": { "light": "./assets/images/icon.png", "dark": "./assets/images/app-icons/ios/lotus-dark.png", "tinted": "./assets/images/app-icons/ios/lotus-tinted.png" },
 			"supportsTablet": true,
 			"bundleIdentifier": "com.matrix122001.HabitTrackerApp",
 			"infoPlist": {
@@ -158,12 +159,12 @@
 			[
 				"expo-alternate-app-icons",
 				[
-					{ "name": "Blossom", "ios": "./assets/images/app-icons/blossom.png", "android": { "foregroundImage": "./assets/images/app-icons/blossom-foreground.png", "backgroundColor": "#F4A9BA" } },
-					{ "name": "Paper", "ios": "./assets/images/app-icons/paper.png", "android": { "foregroundImage": "./assets/images/app-icons/paper-foreground.png", "backgroundColor": "#F6F1E7" } },
-					{ "name": "Leaf", "ios": "./assets/images/app-icons/leaf.png", "android": { "foregroundImage": "./assets/images/app-icons/leaf-foreground.png", "backgroundColor": "#060F2B" } },
-					{ "name": "Light", "ios": "./assets/images/app-icons/light.png", "android": { "foregroundImage": "./assets/images/app-icons/light-foreground.png", "backgroundColor": "#F4F7FB" } },
-					{ "name": "Black", "ios": "./assets/images/app-icons/black.png", "android": { "foregroundImage": "./assets/images/app-icons/black-foreground.png", "backgroundColor": "#000000" } },
-					{ "name": "Ocean", "ios": "./assets/images/app-icons/ocean.png", "android": { "foregroundImage": "./assets/images/app-icons/ocean-foreground.png", "backgroundColor": "#0A84FF" } }
+					{ "name": "Blossom", "ios": { "light": "./assets/images/app-icons/blossom.png", "dark": "./assets/images/app-icons/ios/blossom-dark.png", "tinted": "./assets/images/app-icons/ios/blossom-tinted.png" }, "android": { "foregroundImage": "./assets/images/app-icons/blossom-foreground.png", "backgroundColor": "#F4A9BA" } },
+					{ "name": "Paper", "ios": { "light": "./assets/images/app-icons/paper.png", "dark": "./assets/images/app-icons/ios/paper-dark.png", "tinted": "./assets/images/app-icons/ios/paper-tinted.png" }, "android": { "foregroundImage": "./assets/images/app-icons/paper-foreground.png", "backgroundColor": "#F6F1E7" } },
+					{ "name": "Leaf", "ios": { "light": "./assets/images/app-icons/leaf.png", "dark": "./assets/images/app-icons/ios/leaf-dark.png", "tinted": "./assets/images/app-icons/ios/leaf-tinted.png" }, "android": { "foregroundImage": "./assets/images/app-icons/leaf-foreground.png", "backgroundColor": "#060F2B" } },
+					{ "name": "Light", "ios": { "light": "./assets/images/app-icons/light.png", "dark": "./assets/images/app-icons/ios/light-dark.png", "tinted": "./assets/images/app-icons/ios/light-tinted.png" }, "android": { "foregroundImage": "./assets/images/app-icons/light-foreground.png", "backgroundColor": "#F4F7FB" } },
+					{ "name": "Black", "ios": { "light": "./assets/images/app-icons/black.png", "dark": "./assets/images/app-icons/ios/black-dark.png", "tinted": "./assets/images/app-icons/ios/black-tinted.png" }, "android": { "foregroundImage": "./assets/images/app-icons/black-foreground.png", "backgroundColor": "#000000" } },
+					{ "name": "Ocean", "ios": { "light": "./assets/images/app-icons/ocean.png", "dark": "./assets/images/app-icons/ios/ocean-dark.png", "tinted": "./assets/images/app-icons/ios/ocean-tinted.png" }, "android": { "foregroundImage": "./assets/images/app-icons/ocean-foreground.png", "backgroundColor": "#0A84FF" } }
 				]
 			],
 			[

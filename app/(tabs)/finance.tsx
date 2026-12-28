@@ -1,5 +1,6 @@
 // Money Hub (finance) - Main Screen
 
+import { BackHandler } from "@/src/utils/back";
 import {
 	PremiumFeatureGate,
 	useSubscriptionCheck,
@@ -19,7 +20,6 @@ import { PageHeader, Sections } from "@/src/components/bloom/world/World";
 import { useGoHome } from "@/src/context/bloomUiStore";
 import React, { memo, useCallback, useEffect, useState } from "react";
 import {
-	BackHandler,
 	Animated,
 	Dimensions,
 	Image,

@@ -1,5 +1,6 @@
 // FitZone (workouts) Main Screen - Tab-based navigation
 
+import { BackHandler } from "@/src/utils/back";
 import type { SubTab } from "@/src/components/workout/nutriplan/types";
 import {
 	PremiumFeatureGate,
@@ -32,7 +33,6 @@ import { HeaderLink, PageHeader, Sections } from "@/src/components/bloom/world/W
 import { useBloomUi, useGoHome } from "@/src/context/bloomUiStore";
 import React, { memo, useCallback, useEffect, useState, useRef } from "react";
 import {
-	BackHandler,
 	Animated,
 	Dimensions,
 	useWindowDimensions,

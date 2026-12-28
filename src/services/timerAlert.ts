@@ -5,6 +5,7 @@
 // there's no licensing to track. Everything here fails silently: a missing
 // sound or vibration must never break the workout screen.
 
+import { tick } from "@/src/utils/haptic";
 import { Audio } from "expo-av";
 import { Vibration } from "react-native";
 
@@ -51,5 +52,5 @@ export async function timerFinished() {
 
 /** Short tick for the 3-2-1 countdown. */
 export function timerTick() {
-	Vibration.vibrate(60);
+	tick(60);
 }
