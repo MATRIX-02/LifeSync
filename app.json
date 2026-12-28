@@ -2,7 +2,7 @@
 	"expo": {
 		"name": "LifeSync",
 		"slug": "lifesync",
-		"version": "3.0.0",
+		"version": "3.1.0",
 		"orientation": "default",
 		"icon": "./assets/images/icon.png",
 		"scheme": "lifesync",
@@ -41,7 +41,7 @@
 			"predictiveBackGestureEnabled": false,
 			"package": "com.matrix122001.HabitTrackerApp",
 			"googleServicesFile": "./google-services.json",
-			"versionCode": 20,
+			"versionCode": 21,
 			"permissions": [
 				"android.permission.RECEIVE_BOOT_COMPLETED",
 				"android.permission.SCHEDULE_EXACT_ALARM",
