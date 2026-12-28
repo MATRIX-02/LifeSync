@@ -1,0 +1,28 @@
+import groovy.json.JsonSlurper
+
+plugins {
+	id 'com.android.library'
+	id 'expo-module-gradle-plugin'
+}
+
+group = 'com.lifesync'
+version = '1.0.0'
+
+android {
+	namespace "com.lifesync.notifications"
+	defaultConfig {
+		versionCode 1
+		versionName '1.0.0'
+	}
+}
+
+// Expo links expo-notifications as a ready-made library, or as a project when it
+// is built from source. Either way it's the version in node_modules.
+def notificationsVersion = new JsonSlurper().parse(
+	new File(rootDir, '../node_modules/expo-notifications/package.json')
+).version
+
+dependencies {
+	implementation(findProject(':expo-notifications') ?: "host.exp.exponent:expo.modules.notifications:$notificationsVersion")
+	implementation 'androidx.core:core:1.13.1'
+}

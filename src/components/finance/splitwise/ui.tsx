@@ -1,11 +1,12 @@
 // Shared building blocks for the Split Wise screens.
 
+import { useIsBloom } from "@/src/context/gameStore";
+import { SheetModal as Modal, useSheetStyles } from "@/src/components/bloom/sheet";
 import { Theme, useColors } from "@/src/context/themeContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useMemo } from "react";
 import {
 	KeyboardAvoidingView,
-	Modal,
 	Platform,
 	Pressable,
 	ScrollView,
@@ -104,12 +105,15 @@ export function Sheet({
 	tall?: boolean;
 }) {
 	const theme = useColors();
-	const s = useMemo(() => sheetStyles(theme), [theme]);
+	const bloom = useIsBloom();
+	const plain = useMemo(() => sheetStyles(theme), [theme]);
+	const s = useSheetStyles(plain, theme, { overlay: ["overlay"], sheet: ["sheet"], title: ["title"], hide: ["handle"] }, { sheet: { paddingHorizontal: 0, paddingBottom: 0 }, title: { fontSize: 20, lineHeight: 26 } });
 	return (
 		<Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
 			<KeyboardAvoidingView
 				style={s.overlay}
 				behavior={Platform.OS === "ios" ? "padding" : undefined}
+				enabled={!bloom}
 			>
 				<Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 				<View style={[s.sheet, tall && { height: "92%" }]}>

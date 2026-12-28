@@ -39,6 +39,8 @@ await save("monochrome-icon.png", svg(1024, FRONT, mark("#FFFFFF")));
 // 200 dp wide on the opening screen, the mark three quarters of that.
 await save("splash-icon.png", svg(1024, 1, mark(night.ink)));
 await save("notification-icon.png", svg(96, 1.26, mark("#FFFFFF")));
+// The Dynamic Island takes pictures up to 4 KB.
+await save("../liveActivity/lotus.png", svg(84, 1.2, mark("#FFFFFF")));
 await save("favicon.png", svg(48, 0.95, mark(night.ink), night.bg));
 for (const name of ["blossom", "paper"]) {
 	await save(`app-icons/${name}.png`, svg(1024, TILE, mark(LOOKS[name].ink), LOOKS[name].bg), LOOKS[name].bg);

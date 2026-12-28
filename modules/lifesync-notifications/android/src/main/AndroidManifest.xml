@@ -1,0 +1,27 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+	<!-- Lets a running workout or fast show beside the camera (Android 16+). Granted at install. -->
+	<uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+
+	<application>
+		<!-- Ours does the same job and adds the painting. With both, one left over
+		     from before an update would show its reminder a second time. -->
+		<receiver
+			android:name="expo.modules.notifications.service.NotificationsService"
+			tools:node="remove" />
+		<receiver
+			android:name=".PaintedNotificationsService"
+			android:enabled="true"
+			android:exported="false">
+			<intent-filter>
+				<action android:name="expo.modules.notifications.NOTIFICATION_EVENT" />
+				<action android:name="android.intent.action.BOOT_COMPLETED" />
+				<action android:name="android.intent.action.REBOOT" />
+				<action android:name="android.intent.action.QUICKBOOT_POWERON" />
+				<action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+			</intent-filter>
+		</receiver>
+		<receiver android:name=".LiveActionReceiver" android:exported="false" />
+		<receiver android:name=".DayAwayReceiver" android:exported="false" />
+	</application>
+</manifest>

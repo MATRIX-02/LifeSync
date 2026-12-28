@@ -1,3 +1,5 @@
+import { useIsBloom } from "@/src/context/gameStore";
+import { SheetModal as Modal, useSheetStyles } from "@/src/components/bloom/sheet";
 import { Alert } from "@/src/components/CustomAlert";
 import { Theme, useColors } from "@/src/context/themeContext";
 import {
@@ -13,7 +15,6 @@ import {
 	ActivityIndicator,
 	KeyboardAvoidingView,
 	Linking,
-	Modal,
 	Platform,
 	StyleSheet,
 	Text,
@@ -49,7 +50,9 @@ export default function GeminiKeySettings({
 	onClose: () => void;
 }) {
 	const theme = useColors();
-	const styles = useMemo(() => createStyles(theme), [theme]);
+	const bloom = useIsBloom();
+	const plain = useMemo(() => createStyles(theme), [theme]);
+	const styles = useSheetStyles(plain, theme, { overlay: ["overlay"], sheet: ["sheet"], header: ["header"], title: ["title"], field: ["input"], button: ["saveButton"], buttonText: ["saveButtonText"], quiet: ["removeButton", "linkButton"], quietText: ["removeButtonText", "linkButtonText"] });
 	const savedKey = useUserGeminiKey();
 	const [input, setInput] = useState("");
 	const [isTesting, setIsTesting] = useState(false);
@@ -110,6 +113,7 @@ export default function GeminiKeySettings({
 			<KeyboardAvoidingView
 				style={styles.overlay}
 				behavior={Platform.OS === "ios" ? "padding" : undefined}
+				enabled={!bloom}
 			>
 				<View style={styles.sheet}>
 					<View style={styles.header}>

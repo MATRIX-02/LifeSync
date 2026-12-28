@@ -1,7 +1,7 @@
 import { PressableScale } from "@/src/components/PressableScale";
 import { useColors } from "@/src/context/themeContext";
 import type { SyncModule } from "@/src/services/syncService";
-import { inkOn, mix } from "@/src/utils/color";
+import { labelOn, mix } from "@/src/utils/color";
 import React from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { Head } from "../train/BloomTrain";
@@ -90,7 +90,7 @@ export function DataPage(p: SettingsProps) {
 
 function Main({ label, onPress, busy, disabled }: { label: string; onPress: () => void; busy?: boolean; disabled?: boolean }) {
 	const theme = useColors();
-	const ink = inkOn(theme.primary);
+	const ink = labelOn(theme.primary);
 	return (
 		<PressableScale onPress={onPress} disabled={disabled} pressedScale={0.97} style={[styles.main, { backgroundColor: theme.primary, opacity: disabled && !busy ? 0.5 : 1 }]} accessibilityRole="button" accessibilityLabel={label}>
 			{busy ? <ActivityIndicator color={ink} /> : <Text style={{ fontSize: 17, fontWeight: "700", color: ink }}>{label}</Text>}

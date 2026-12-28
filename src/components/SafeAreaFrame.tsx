@@ -16,9 +16,8 @@
  * consumed them - it simply pads a second time, leaving a large empty band at
  * the top. Use `useSafeAreaInsets()` if a screen ever needs the raw values.
  *
- * Left/right insets are published unchanged for anything that needs them:
- * those matter in landscape on devices with a display cutout, and nothing here
- * consumes them.
+ * Left/right are the notch or camera with the phone on its side. They are
+ * applied here too, so nothing ends up behind it.
  */
 
 import { useColors } from "@/src/context/themeContext";
@@ -27,6 +26,7 @@ import { useSegments } from "expo-router";
 import React, { createContext, useContext } from "react";
 import { View } from "react-native";
 import {
+	initialWindowMetrics,
 	SafeAreaInsetsContext,
 	useSafeAreaInsets,
 } from "react-native-safe-area-context";
@@ -35,6 +35,15 @@ import {
 const TopInset = createContext(0);
 /** Status bar height a screen has to leave clear itself. 0 when the frame already did. */
 export const useTopInset = () => useContext(TopInset);
+
+/**
+ * Top padding for a full-screen modal, which the frame doesn't reach: the
+ * design's own gap, or more where a notch or Dynamic Island needs it.
+ */
+export const clearOfNotch = (gap: number) => Math.max(gap, (initialWindowMetrics?.insets.top ?? 0) + 8);
+
+/** Always the same object: a new one would redraw everything that reads the insets. */
+const NONE = { top: 0, bottom: 0, left: 0, right: 0 };
 
 export const SafeAreaFrame: React.FC<{ children: React.ReactNode }> = ({
 	children,
@@ -54,12 +63,12 @@ export const SafeAreaFrame: React.FC<{ children: React.ReactNode }> = ({
 				flex: 1,
 				paddingTop: bleed ? 0 : insets.top,
 				paddingBottom: insets.bottom,
+				paddingLeft: insets.left,
+				paddingRight: insets.right,
 				backgroundColor: theme.background,
 			}}
 		>
-			<SafeAreaInsetsContext.Provider
-				value={{ top: 0, bottom: 0, left: insets.left, right: insets.right }}
-			>
+			<SafeAreaInsetsContext.Provider value={NONE}>
 				<TopInset.Provider value={bleed ? insets.top : 0}>{children}</TopInset.Provider>
 			</SafeAreaInsetsContext.Provider>
 		</View>

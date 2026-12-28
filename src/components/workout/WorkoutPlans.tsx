@@ -1,5 +1,6 @@
 // Workout Plans - Create and manage workout routines
 
+import { SheetModal as Modal, useSheetStyles } from "@/src/components/bloom/sheet";
 import { useIsBloom } from "@/src/context/gameStore";
 import { useOpenStyles } from "@/src/components/bloom/open";
 import { Alert } from "@/src/components/CustomAlert";
@@ -27,7 +28,6 @@ import React, { useCallback, useMemo, useState } from "react";
 import {
 	ActivityIndicator,
 	FlatList,
-	Modal,
 	ScrollView,
 	StyleSheet,
 	Text,
@@ -102,10 +102,35 @@ export default function WorkoutPlans({
 	const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
 
 	const bloom = useIsBloom();
-	const styles = useOpenStyles(createStyles(theme), theme, {
-		open: ["emptyState"],
-		row: ["createButton", "planCard", "templateCard"],
-	});
+	const styles = useSheetStyles(
+		useOpenStyles(createStyles(theme), theme, { open: ["emptyState"], row: ["createButton", "planCard"] }),
+		theme,
+		{
+			header: ["editorHeader"],
+			title: ["modalTitle", "editorTitle"],
+			label: ["editorSectionTitle"],
+			field: ["editorPlanName", "editorDescription", "searchInput"],
+			open: ["searchContainer"],
+			row: ["exerciseItem", "exerciseCard"],
+			chip: ["filterChip", "suggestToggle", "templateCard"],
+			chipText: ["filterChipText", "suggestToggleText", "templateText"],
+			quiet: ["addExerciseBtn"],
+		},
+		{
+			editorHeader: { paddingHorizontal: 20 },
+			modalTitle: { textAlign: "center" },
+			editorTitle: { textAlign: "center" },
+			modalHeader: { paddingHorizontal: 0, paddingVertical: 0 },
+			exerciseItem: { gap: 14 },
+			// The check at the end says it's chosen.
+			exerciseItemSelected: { backgroundColor: "transparent", borderWidth: 0 },
+			aiPlanButton: { minHeight: 44, borderRadius: 22 },
+			searchContainer: { marginBottom: 8 },
+			editorSaveBtn: { minHeight: 44, borderRadius: 22, paddingHorizontal: 20, justifyContent: "center" },
+			setActiveButton: { minHeight: 48, borderRadius: 24, justifyContent: "center" },
+			startWorkoutButton: { minHeight: 48, borderRadius: 24 },
+		},
+	);
 
 	const openCreateEditor = () => {
 		setPlanName("");
@@ -928,7 +953,7 @@ export default function WorkoutPlans({
 							{selectedExercises.length === 0 && (
 								<View style={styles.editorSection}>
 									<Text style={styles.editorSectionTitle}>
-										💪 Strength Templates
+										{bloom ? "Strength" : "💪 Strength Templates"}
 									</Text>
 									<View style={styles.templateGrid}>
 										{[
@@ -955,7 +980,7 @@ export default function WorkoutPlans({
 									</View>
 
 									<Text style={[styles.editorSectionTitle, { marginTop: 20 }]}>
-										🧘 Yoga Templates
+										{bloom ? "Yoga" : "🧘 Yoga Templates"}
 									</Text>
 									<View style={styles.templateGrid}>
 										{[
@@ -969,6 +994,7 @@ export default function WorkoutPlans({
 												style={[
 													styles.templateCard,
 													{ backgroundColor: theme.primary + "15" },
+													bloom && styles.templateCard,
 												]}
 												onPress={() => handleSelectTemplate(template.name)}
 											>
@@ -981,6 +1007,7 @@ export default function WorkoutPlans({
 													style={[
 														styles.templateText,
 														{ color: theme.primary },
+														bloom && styles.templateText,
 													]}
 												>
 													{template.name}
@@ -990,7 +1017,7 @@ export default function WorkoutPlans({
 									</View>
 
 									<Text style={[styles.editorSectionTitle, { marginTop: 20 }]}>
-										🏃 Cardio Templates
+										{bloom ? "Cardio" : "🏃 Cardio Templates"}
 									</Text>
 									<View style={styles.templateGrid}>
 										{[
@@ -1004,6 +1031,7 @@ export default function WorkoutPlans({
 												style={[
 													styles.templateCard,
 													{ backgroundColor: theme.error + "15" },
+													bloom && styles.templateCard,
 												]}
 												onPress={() => handleSelectTemplate(template.name)}
 											>
@@ -1013,7 +1041,7 @@ export default function WorkoutPlans({
 													color={theme.error}
 												/>
 												<Text
-													style={[styles.templateText, { color: theme.error }]}
+													style={[styles.templateText, { color: theme.error }, bloom && styles.templateText]}
 												>
 													{template.name}
 												</Text>
@@ -1022,7 +1050,7 @@ export default function WorkoutPlans({
 									</View>
 
 									<Text style={[styles.editorSectionTitle, { marginTop: 20 }]}>
-										🩺 Lower Back &amp; Sciatica
+										{bloom ? "Lower Back & Sciatica" : "🩺 Lower Back & Sciatica"}
 									</Text>
 									{/* Extension and Flexion are opposites on purpose - see the
 									    note above TEMPLATE_EXERCISES. */}
@@ -1047,6 +1075,7 @@ export default function WorkoutPlans({
 												style={[
 													styles.templateCard,
 													{ backgroundColor: theme.success + "15" },
+													bloom && styles.templateCard,
 												]}
 												onPress={() => handleSelectTemplate(template.name)}
 											>
@@ -1059,6 +1088,7 @@ export default function WorkoutPlans({
 													style={[
 														styles.templateText,
 														{ color: theme.success },
+														bloom && styles.templateText,
 													]}
 												>
 													{template.name}
@@ -1067,7 +1097,7 @@ export default function WorkoutPlans({
 										))}
 									</View>
 									<Text style={[styles.editorSectionTitle, { marginTop: 20 }]}>
-										🏃 Running
+										{bloom ? "Running" : "🏃 Running"}
 									</Text>
 									<Text style={styles.templateNote}>
 										Strength work 2-3 times a week prevents most shin, calf and knee problems. Warm up before runs, stretch after.
@@ -1085,6 +1115,7 @@ export default function WorkoutPlans({
 												style={[
 													styles.templateCard,
 													{ backgroundColor: theme.primary + "15" },
+													bloom && styles.templateCard,
 												]}
 												onPress={() => handleSelectTemplate(template.name)}
 											>
@@ -1097,6 +1128,7 @@ export default function WorkoutPlans({
 													style={[
 														styles.templateText,
 														{ color: theme.primary },
+														bloom && styles.templateText,
 													]}
 												>
 													{template.name}
@@ -1105,7 +1137,7 @@ export default function WorkoutPlans({
 										))}
 									</View>
 									<Text style={[styles.editorSectionTitle, { marginTop: 20 }]}>
-										🦶 Feet &amp; Arches
+										{bloom ? "Feet & Arches" : "🦶 Feet & Arches"}
 									</Text>
 									<Text style={styles.templateNote}>
 										Best for flexible flat feet (the arch shows when you sit or stand on tiptoe). If your feet are painful, the arch never appears, or one foot recently flattened, see a physio or podiatrist first.
@@ -1120,6 +1152,7 @@ export default function WorkoutPlans({
 												style={[
 													styles.templateCard,
 													{ backgroundColor: theme.warning + "15" },
+													bloom && styles.templateCard,
 												]}
 												onPress={() => handleSelectTemplate(template.name)}
 											>
@@ -1132,6 +1165,7 @@ export default function WorkoutPlans({
 													style={[
 														styles.templateText,
 														{ color: theme.warning },
+														bloom && styles.templateText,
 													]}
 												>
 													{template.name}
@@ -1340,6 +1374,7 @@ export default function WorkoutPlans({
 							visible={showExerciseModal}
 							animationType="slide"
 							transparent
+							onRequestClose={() => setShowExerciseModal(false)}
 						>
 							<View style={styles.modalOverlay}>
 								<View style={styles.modalContent}>

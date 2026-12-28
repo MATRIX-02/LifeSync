@@ -8,7 +8,7 @@ import { useGameStore } from "@/src/context/gameStore";
 import { Theme, THEMES, ThemeId, useTheme } from "@/src/context/themeContext";
 import { PLACES } from "@/src/data/habitPlaces";
 import { useGameProgress } from "@/src/hooks/useGameProgress";
-import { readableOn } from "@/src/utils/color";
+import { labelOn } from "@/src/utils/color";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useState } from "react";
 import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -134,7 +134,7 @@ function Preview({ theme }: { theme: Theme }) {
 							{r.name}
 						</Text>
 						<View style={[styles.tick, { borderColor: theme.primary, backgroundColor: r.done ? theme.primary : "#070B1C66" }]}>
-							{r.done && <Ionicons name="checkmark" size={12} color={readableOn(theme.primary)} />}
+							{r.done && <Ionicons name="checkmark" size={12} color={labelOn(theme.primary)} />}
 						</View>
 					</View>
 				))}
@@ -147,7 +147,7 @@ function Preview({ theme }: { theme: Theme }) {
 						<Ionicons key={m} name={(i ? `${MODULES[m].icon}-outline` : MODULES[m].icon) as any} size={13} color={i ? theme.textMuted : theme.primary} />
 					))}
 					<View style={[styles.plus, { backgroundColor: theme.primary }]}>
-						<Ionicons name="add" size={14} color={readableOn(theme.primary)} />
+						<Ionicons name="add" size={14} color={labelOn(theme.primary)} />
 					</View>
 					{on[2] && <Ionicons name={`${MODULES[on[2]].icon}-outline` as any} size={13} color={theme.textMuted} />}
 					<CharacterAvatar character={character.id} stage={stage.id} size={15} radius={6} />

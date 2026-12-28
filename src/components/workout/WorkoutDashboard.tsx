@@ -1,5 +1,6 @@
 // Workout Dashboard - Quick overview and start workout
 
+import { SheetModal as Modal, useSheetStyles } from "@/src/components/bloom/sheet";
 import { Alert } from "@/src/components/CustomAlert";
 import { LoadingState } from "@/src/components/LoadingState";
 import { SubscriptionCheckResult } from "@/src/components/PremiumFeatureGate";
@@ -23,7 +24,6 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
 	Dimensions,
 	FlatList,
-	Modal,
 	RefreshControl,
 	ScrollView,
 	StyleSheet,
@@ -131,7 +131,10 @@ export default function WorkoutDashboard({
 	const stats = getWorkoutStats();
 	const recentWorkouts = getRecentWorkouts(3);
 	const activePlan = getActivePlan();
-	const styles = createStyles(theme);
+	const styles = useSheetStyles(createStyles(theme), theme, {
+		chip: ["categorySelectorChip", "muscleSelectorChip"],
+		chipText: ["categorySelectorText", "muscleSelectorText"],
+	}, { modalHeader: { paddingHorizontal: 20 } });
 	const bloom = useIsBloom();
 	// Bloom leads with one workout: the active plan, else the plan set for
 	// today, else the first one.

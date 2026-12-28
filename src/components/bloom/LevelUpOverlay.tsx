@@ -1,3 +1,4 @@
+import { clearOfNotch } from "@/src/components/SafeAreaFrame";
 import { BLOOM_DISPLAY } from "@/src/constants/bloomFonts";
 import { useGameStore, useIsBloom } from "@/src/context/gameStore";
 import { useHabitStore } from "@/src/context/habitStoreDB";
@@ -5,7 +6,7 @@ import { useMoments } from "@/src/context/momentStore";
 import { Theme, useColors } from "@/src/context/themeContext";
 import { useGameProgress, useGameReady } from "@/src/hooks/useGameProgress";
 import { nextStage, stageFor } from "@/src/services/game/xp";
-import { readableOn } from "@/src/utils/color";
+import { labelOn } from "@/src/utils/color";
 import React, { useEffect, useMemo, useState } from "react";
 import { Image, Modal, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOut as Fade, ReduceMotion, ZoomIn } from "react-native-reanimated";
@@ -153,7 +154,7 @@ function Celebration({
 
 const createStyles = (theme: Theme) =>
 	StyleSheet.create({
-		screen: { flex: 1, backgroundColor: theme.background, justifyContent: "space-between", paddingTop: 36 },
+		screen: { flex: 1, backgroundColor: theme.background, justifyContent: "space-between", paddingTop: clearOfNotch(36) },
 		art: { position: "absolute", bottom: 0 },
 		body: { paddingHorizontal: 24, paddingBottom: 48 },
 		title: { fontSize: 26, fontWeight: "800", color: theme.text },
@@ -174,5 +175,5 @@ const createStyles = (theme: Theme) =>
 			justifyContent: "center",
 			backgroundColor: theme.primary,
 		},
-		buttonText: { fontSize: 17, fontWeight: "700", color: readableOn(theme.primary) },
+		buttonText: { fontSize: 17, fontWeight: "700", color: labelOn(theme.primary) },
 	});

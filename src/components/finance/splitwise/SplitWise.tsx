@@ -1,4 +1,5 @@
 // SplitWise - group expense splitting with real user support.
+import { useSheetStyles } from "@/src/components/bloom/sheet";
 import { Alert } from "@/src/components/CustomAlert";
 import { useAuthStore } from "@/src/context/authStore";
 import { NotificationService } from "@/src/services/notificationService";
@@ -42,7 +43,23 @@ function SplitWise({ theme, currency }: SplitWiseProps) {
 	const { showInvitations: showInvitationsParam } = useLocalSearchParams<{
 		showInvitations?: string;
 	}>();
-	const styles = createStyles(theme);
+	const styles = useSheetStyles(createStyles(theme), theme, {
+		card: ["alertContainer"],
+		title: ["modalTitle", "alertTitle"],
+		field: ["formInput", "alertInput"],
+		fieldRow: ["searchContainer"],
+		row: ["searchResultItem", "invitationCard"],
+		quiet: ["alertButtonCancel", "declineButton"],
+		quietText: ["alertButtonCancelText", "declineButtonText"],
+		button: ["alertButtonConfirm", "acceptButton"],
+		buttonText: ["alertButtonConfirmText", "acceptButtonText"],
+	}, {
+		modalTitle: { textAlign: "center" },
+		searchInput: { fontFamily: "BloomSans-SemiBold", fontSize: 17 },
+		typeOption: { borderColor: "transparent", backgroundColor: theme.surfaceLight, borderRadius: 20 },
+		alertButtonConfirm: { marginTop: 0, marginBottom: 0 },
+		acceptButton: { marginTop: 0, marginBottom: 0 },
+	});
 
 	const currentUserId = user?.id || "";
 	const currentUserName = profile?.full_name || user?.email?.split("@")[0] || "You";

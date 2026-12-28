@@ -414,6 +414,8 @@ export default function StatisticsScreen() {
 					alarmEnabled: values.alarmEnabled,
 					reminderSound: values.reminderSound,
 					alarmSound: values.alarmSound,
+					color: values.color,
+					icon: values.icon,
 				});
 			}
 		} catch (error) {

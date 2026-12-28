@@ -23,19 +23,19 @@ import {
 	NOTIFICATION_SOUNDS,
 	NotificationSound,
 	SYSTEM_SOUND_ID,
-	previewDurationMs,
 } from "../constants/notificationSounds";
 import { useSoundPrefsStore } from "../context/soundPrefsStore";
+import type { PlaceId } from "../data/habitPlaces";
+import { dress, isBloom, Look, LOOKS, notifyPrefs, words } from "./notificationLook";
 
 /**
  * Bump this suffix whenever the alarm channel's settings must change: Android
  * freezes a channel after first creation, so the only way to change one is to
  * publish a new id and delete the old.
  */
-const ALARM_CHANNEL_ID = "alarms-v2";
-const REMINDER_CHANNEL_ID = "habit-reminders";
+export const ALARM_CHANNEL_ID = "alarms-v2";
+export const REMINDER_CHANNEL_ID = "habit-reminders";
 const WATER_CHANNEL_ID = "hydration-reminders";
-const TONE_PREVIEW_ID = "tone-preview";
 const HABIT_CATEGORY = "habit_reminder";
 
 /**
@@ -288,18 +288,23 @@ export class NotificationService {
 		data?: Record<string, any>,
 		channelId: string = "habit-reminders",
 		sound: string | boolean = "default",
-		categoryIdentifier?: string
+		categoryIdentifier?: string,
+		/** How it looks and reads in Bloom. Classic uses the title and body above. */
+		look: Look | null = null
 	): Promise<string> {
 		try {
 			const notificationId = await Notifications.scheduleNotificationAsync({
-				content: {
-					title,
-					body,
-					data: data || {},
-					sound,
-					badge: 1,
-					...(categoryIdentifier ? { categoryIdentifier } : {}),
-				},
+				content: await dress(
+					{
+						title,
+						body,
+						data: data || {},
+						sound,
+						badge: 1,
+						...(categoryIdentifier ? { categoryIdentifier } : {}),
+					},
+					look
+				),
 				// Android routes sound/vibration/DND through the channel
 				trigger: withChannel(trigger, channelId),
 			});
@@ -403,42 +408,6 @@ export class NotificationService {
 		};
 	}
 
-	/**
-	 * Plays a tone the way a real reminder would: as a notification on that
-	 * tone's channel, so it uses the notification volume. (In-app playback uses
-	 * the media volume, which is often muted while notifications are not.)
-	 * Dismissed once the tone has finished.
-	 */
-	static async previewTone(toneId: string, kind: "reminder" | "alarm"): Promise<boolean> {
-		// Creates the base channels too, which "System default" relies on.
-		if (!(await this.requestPermissions())) return false;
-		const { channelId, sound } = await this.resolveHabitSound(
-			kind === "alarm" ? { alarmEnabled: true, alarmSound: toneId } : { reminderSound: toneId }
-		);
-		const label = toneId === SYSTEM_SOUND_ID ? "System default" : getSound(toneId)?.label ?? "Tone";
-		try {
-			await Notifications.dismissNotificationAsync(TONE_PREVIEW_ID);
-			await Notifications.scheduleNotificationAsync({
-				identifier: TONE_PREVIEW_ID,
-				content: {
-					title: "🔔 Tone preview",
-					body: `${label} - this is how your reminder will sound`,
-					sound,
-					data: { type: "tone_preview" },
-				},
-				trigger: withChannel(null, channelId),
-			});
-			// Dismissing stops the sound, so wait for the whole tone.
-			setTimeout(() => {
-				void Notifications.dismissNotificationAsync(TONE_PREVIEW_ID).catch(() => {});
-			}, previewDurationMs(toneId));
-			return true;
-		} catch (error) {
-			console.warn("Tone preview failed:", error);
-			return false;
-		}
-	}
-
 	private static async ensureToneChannel(
 		isAlarm: boolean,
 		tone: NotificationSound
@@ -476,9 +445,14 @@ export class NotificationService {
 		/** Tone ids from constants/notificationSounds; unset = the user's default. */
 		reminderSound?: string | null;
 		alarmSound?: string | null;
+		color?: string;
+		icon?: string;
 	}): Promise<string[]> {
 		// Always start from a clean slate so edits never leave orphans behind.
 		await this.cancelHabitNotifications(habit.id);
+
+		const prefs = await notifyPrefs();
+		if (!prefs.habits) return [];
 
 		const frequency = habit.frequency;
 		const baseTime = habit.notificationTime || "09:00";
@@ -489,6 +463,7 @@ export class NotificationService {
 		// delivered on its own. Always audible: a reminder you asked for should
 		// make a sound.
 		const { channelId, sound } = await this.resolveHabitSound(habit);
+		// What Classic says. Bloom's words are with its look, below.
 		const title = habit.alarmEnabled ? "⏰ Habit Alarm" : "🎯 Habit Reminder";
 
 		// A habit's own question is the whole point of the field - asking "Did you
@@ -538,6 +513,13 @@ export class NotificationService {
 			Math.min(HABIT_REMINDER_HORIZON_DAYS, Math.floor(MAX_REMINDERS_PER_HABIT / times.length))
 		);
 		const now = Date.now();
+		// The same painting it has on the day's scroll.
+		const look: Look = {
+			...LOOKS.valley,
+			art: `place:${this.placeOf?.(habit) ?? "lanterns"}`,
+			petals: true,
+			...(habit.color && { tint: habit.color }),
+		};
 
 		outer: for (let d = 0; d < horizon; d++) {
 			const day = new Date();
@@ -554,6 +536,7 @@ export class NotificationService {
 				if (at.getTime() <= now) continue;
 
 				const suffix = label(i);
+				const count = times.length > 1 ? `${i + 1} of ${times.length} today. ` : "";
 				const id = await this.scheduleNotification(
 					title,
 					suffix ? `${body} ${suffix}` : body,
@@ -561,7 +544,8 @@ export class NotificationService {
 					{ ...reminderData, day: toDayKey(day) },
 					channelId,
 					sound,
-					HABIT_CATEGORY
+					HABIT_CATEGORY,
+					{ ...look, title: habit.name, body: `${count}${question || words[prefs.tone].habit}` }
 				);
 				ids.push(id);
 			}
@@ -575,6 +559,9 @@ export class NotificationService {
 	 * Lives here as a hook because habitStoreDB imports this module.
 	 */
 	static isHabitDoneOn?: (habitId: string, date: Date) => boolean;
+
+	/** Also set by the habit store: which painting this habit has on the scroll. */
+	static placeOf?: (habit: { id: string; name: string; icon?: string }) => PlaceId | undefined;
 
 	/** Drop a habit's remaining reminders for one day, e.g. once it's done. */
 	static async cancelHabitRemindersOnDate(habitId: string, date: Date): Promise<void> {
@@ -597,12 +584,12 @@ export class NotificationService {
 		await Notifications.setNotificationCategoryAsync(HABIT_CATEGORY, [
 			{
 				identifier: NotificationService.HABIT_ACTION_DONE,
-				buttonTitle: "Done ✓",
+				buttonTitle: (await isBloom()) ? "Done" : "Done ✓",
 				options: { opensAppToForeground: false },
 			},
 			{
 				identifier: NotificationService.HABIT_ACTION_SNOOZE,
-				buttonTitle: "Snooze 10 min",
+				buttonTitle: `Snooze ${(await notifyPrefs()).snooze} min`,
 				options: { opensAppToForeground: false },
 			},
 		]);
@@ -623,18 +610,19 @@ export class NotificationService {
 			{ type: "habit_reminder_test", habitId: "test", test: true, channelId, sound },
 			channelId,
 			sound,
-			HABIT_CATEGORY
+			HABIT_CATEGORY,
+			{ ...LOOKS.valley, title: "A reminder", petals: true, body: "This is how they look and sound. Try the buttons." }
 		);
 	}
 
 	/** Re-sends a habit reminder after `minutes`, on the same channel and tone. */
 	static async snoozeHabitReminder(
-		data: { habitId: string; target?: number; channelId?: string; sound?: string },
+		data: { habitId: string; target?: number; channelId?: string; sound?: string; look?: Look },
 		title: string,
-		body: string,
-		minutes = 10
+		body: string
 	): Promise<string> {
 		await this.ensureHabitCategory();
+		const minutes = (await notifyPrefs()).snooze;
 		return this.scheduleNotification(
 			title,
 			body,
@@ -645,7 +633,8 @@ export class NotificationService {
 			{ ...data, type: "habit_reminder_snooze" },
 			data.channelId ?? REMINDER_CHANNEL_ID,
 			data.sound ?? "default",
-			HABIT_CATEGORY
+			HABIT_CATEGORY,
+			data.look ?? null
 		);
 	}
 
@@ -797,7 +786,10 @@ export class NotificationService {
 				repeats: false,
 			},
 			{ type: "alarm_test" },
-			ALARM_CHANNEL_ID
+			ALARM_CHANNEL_ID,
+			"default",
+			undefined,
+			{ ...LOOKS.valley, art: "place:alarm", title: "An alarm", body: "If you can hear this, alarms work." }
 		);
 	}
 
@@ -859,6 +851,7 @@ export class NotificationService {
 		reminderDays: number = 3,
 		currency: string = "₹"
 	): Promise<string | null> {
+		if (!(await notifyPrefs()).bills) return null;
 		const dueDateObj = new Date(dueDate);
 		const reminderDate = new Date(dueDateObj);
 		reminderDate.setDate(reminderDate.getDate() - reminderDays);
@@ -895,10 +888,17 @@ export class NotificationService {
 				? `${billName} (${currency}${amount}) is due in ${daysUntilDue} days`
 				: `${billName} (${currency}${amount}) is due today!`;
 
-		return this.scheduleNotification("💸 Bill Reminder", body, trigger, {
-			billId,
-			type: "bill_reminder",
-		});
+		const due = daysUntilDue > 1 ? `in ${daysUntilDue} days` : daysUntilDue === 1 ? "tomorrow" : "today";
+		return this.scheduleNotification(
+			"💸 Bill Reminder",
+			body,
+			trigger,
+			{ billId, type: "bill_reminder" },
+			undefined,
+			undefined,
+			undefined,
+			{ ...LOOKS.bill, title: `${billName} is due ${due}`, body: `${currency}${amount.toLocaleString("en-IN")}` }
+		);
 	}
 
 	// Cancel bill reminder by bill ID
@@ -964,6 +964,15 @@ export class NotificationService {
 					? `Last one today - finish your ${goalMl}ml goal.`
 					: `Have a glass of water. Aim for ${byNow}ml of ${goalMl}ml by now.`;
 			const data = { type: "water_reminder", reminderNumber: i + 1 };
+			const ml = (n: number) => n.toLocaleString("en-IN");
+			const look: Look = {
+				...LOOKS.water,
+				title: i === times.length - 1 ? "The last glass today" : "Time for a glass of water",
+				body:
+					i === times.length - 1
+						? `It fills the ${ml(goalMl)} ml you planned.`
+						: `${ml(byNow)} of ${ml(goalMl)} ml by now keeps you on track.`,
+			};
 
 			for (const day of weekdays ?? [null]) {
 				if (ids.length >= MAX_REMINDERS_PER_HABIT) break outer;
@@ -990,7 +999,8 @@ export class NotificationService {
 							data,
 							channelId,
 							resolved.sound,
-							WATER_CATEGORY
+							WATER_CATEGORY,
+							look
 						)
 					);
 				} catch (error) {
@@ -1062,7 +1072,8 @@ export class NotificationService {
 			{ type: "water_reminder_single" },
 			channelId,
 			sound,
-			WATER_CATEGORY
+			WATER_CATEGORY,
+			{ ...LOOKS.water, title: "Time for a glass of water", body: "Tap how much you drank." }
 		);
 	}
 
@@ -1124,14 +1135,17 @@ export class NotificationService {
 						};
 
 						const notifId = await Notifications.scheduleNotificationAsync({
-							content: {
-								title: `⏰ Fasting Milestone: ${milestone} hours!`,
-								body: `Great progress! ${
-									targetHours - milestone
-								} hours remaining.`,
-								data: { type: "fasting_milestone", milestone },
-								sound: "default",
-							},
+							content: await dress(
+								{
+									title: `⏰ Fasting Milestone: ${milestone} hours!`,
+									body: `Great progress! ${
+										targetHours - milestone
+									} hours remaining.`,
+									data: { type: "fasting_milestone", milestone },
+									sound: "default",
+								},
+								{ ...LOOKS.fast, title: `${milestone} hours into your fast`, body: `${targetHours - milestone} to go.` }
+							),
 							trigger: withChannel(trigger, "fasting-timer"),
 						});
 						notificationIds.push(notifId);
@@ -1150,12 +1164,15 @@ export class NotificationService {
 				};
 
 				const completionId = await Notifications.scheduleNotificationAsync({
-					content: {
-						title: "🎉 Fast Complete!",
-						body: `Congratulations! You completed your ${targetHours}-hour ${fastType} fast!`,
-						data: { type: "fasting_complete" },
-						sound: "default",
-					},
+					content: await dress(
+						{
+							title: "🎉 Fast Complete!",
+							body: `Congratulations! You completed your ${targetHours}-hour ${fastType} fast!`,
+							data: { type: "fasting_complete" },
+							sound: "default",
+						},
+						{ ...LOOKS.fast, art: "place:meal", title: `${targetHours} hours, done`, body: "Your fast is complete. Enjoy your meal." }
+					),
 					trigger: withChannel(completionTrigger, "fasting-timer"),
 				});
 				notificationIds.push(completionId);
@@ -1318,12 +1335,15 @@ export class NotificationService {
 				.join(" ");
 			await Notifications.scheduleNotificationAsync({
 				identifier: `detected_${tx.id}`,
-				content: {
-					title,
-					body: `${via ? `${via} · ` : ""}Tap to add to Money Hub`,
-					data: { type: "detected_transaction", id: tx.id },
-					categoryIdentifier: "detected_transaction",
-				},
+				content: await dress(
+					{
+						title,
+						body: `${via ? `${via} · ` : ""}Tap to add to Money Hub`,
+						data: { type: "detected_transaction", id: tx.id },
+						categoryIdentifier: "detected_transaction",
+					},
+					LOOKS.money
+				),
 				// The Android channel goes on the trigger in this expo-notifications
 				// version; on `content` it is ignored and the fallback channel is used.
 				trigger:
@@ -1381,6 +1401,8 @@ export class NotificationService {
 		seconds: number,
 		title: string,
 		body: string,
+		/** Bloom's words. */
+		bloom: { title: string; body: string },
 	): Promise<string | null> {
 		try {
 			await this.cancelWorkoutTimer(kind);
@@ -1395,12 +1417,15 @@ export class NotificationService {
 				});
 			}
 			return await Notifications.scheduleNotificationAsync({
-				content: {
-					title,
-					body,
-					data: { type: "workout_timer", kind },
-					sound: "default",
-				},
+				content: await dress(
+					{
+						title,
+						body,
+						data: { type: "workout_timer", kind },
+						sound: "default",
+					},
+					{ ...LOOKS.train, ...bloom }
+				),
 				trigger: {
 					type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
 					seconds: Math.max(1, Math.round(seconds)),

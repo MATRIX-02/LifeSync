@@ -9,7 +9,7 @@ import { useGameProgress } from "@/src/hooks/useGameProgress";
 import { dayNumber, StageId, XP } from "@/src/services/game/xp";
 import { TIERS } from "@/src/services/leagueService";
 import { Habit } from "@/src/types";
-import { readableOn } from "@/src/utils/color";
+import { labelOn } from "@/src/utils/color";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useIsFocused } from "@react-navigation/native";
 import { useRouter } from "expo-router";
@@ -153,7 +153,7 @@ export function BloomHabits({ firstName, habits, progress, onToggle, onOpen, onH
 							Each habit gets its own place here, asleep in moonlight. Finish it and the colour comes in.
 						</Text>
 						<PressableScale onPress={onAdd} style={[styles.emptyButton, { backgroundColor: theme.primary }]} accessibilityRole="button">
-							<Text style={{ fontSize: 16, fontWeight: "700", color: readableOn(theme.primary) }}>Choose a habit</Text>
+							<Text style={{ fontSize: 16, fontWeight: "700", color: labelOn(theme.primary) }}>Choose a habit</Text>
 						</PressableScale>
 					</View>
 				) : (

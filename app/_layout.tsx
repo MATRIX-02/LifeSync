@@ -49,6 +49,10 @@ import { useNavigationPersistence } from "@/src/hooks/useNavigationPersistence";
 import { useSyncManager } from "@/src/hooks/useSyncManager";
 import { useWidgetSync } from "@/src/widgets/widgetSync";
 import { AudioService } from "@/src/services/audioService";
+import { useBloomSync } from "@/src/services/bloomSync";
+import { useDayCard } from "@/src/services/dayCard";
+import { watchLive } from "@/src/services/liveActivity";
+import { preparePushLooks } from "@/src/services/notificationLook";
 import { NotificationService } from "@/src/services/notificationService";
 import { ensureUpdateChannel, installUpdate } from "@/src/services/appUpdateService";
 import { useAutoUpdate } from "@/src/hooks/useAutoUpdate";
@@ -91,7 +95,10 @@ export default function RootLayout() {
 	// Signed in or not is known, so the first screen is there to be shown.
 	const [ready, setReady] = useState(false);
 	const [notificationsPermitted, setNotificationsPermitted] = useState(false);
-	const hasRescheduledRef = useRef(false);
+	// Reminders carry the look they were scheduled with, so a change of design
+	// schedules them again. Undefined until the first time.
+	const design = useGameStore((s) => s.design);
+	const rescheduledFor = useRef<typeof design | undefined>(undefined);
 	// Subscribed, not read via getState(), so the reschedule effect re-runs the
 	// moment the store finishes loading.
 	const habitsHasLoaded = useHabitStore((state) => state.hasLoaded);
@@ -113,7 +120,7 @@ export default function RootLayout() {
 		})();
 	}, []);
 
-	// Reschedule habit reminders ONCE PER LAUNCH, but only after the habit store
+	// Reschedule habit reminders once per launch (and design), but only after the habit store
 	// has actually loaded.
 	//
 	// This used to run on mount with an empty dependency array. At that point
@@ -129,8 +136,8 @@ export default function RootLayout() {
 	// left the user with no reminders at all.
 	useEffect(() => {
 		if (!notificationsPermitted || !habitsHasLoaded) return;
-		if (hasRescheduledRef.current) return;
-		hasRescheduledRef.current = true;
+		if (rescheduledFor.current === design) return;
+		rescheduledFor.current = design;
 
 		(async () => {
 			const { habits } = useHabitStore.getState();
@@ -167,7 +174,10 @@ export default function RootLayout() {
 
 			await NotificationService.debugListScheduledNotifications();
 		})();
-	}, [notificationsPermitted, habitsHasLoaded]);
+	}, [notificationsPermitted, habitsHasLoaded, design]);
+
+	useEffect(() => void preparePushLooks(), [design]);
+	useEffect(() => watchLive(), []);
 
 	if (!loaded || switching) {
 		return <OpeningStill />;
@@ -201,6 +211,53 @@ export default function RootLayout() {
 	);
 }
 
+/**
+ * Keeps signed-out people out and remembers the last page. Draws nothing: it hears of
+ * every page change, and the layout itself must not redraw on each of them.
+ */
+function RouteGuard({ isInitialized }: { isInitialized: boolean }) {
+	const user = useAuthStore((s) => s.user);
+	const profile = useAuthStore((s) => s.profile);
+	const authLoading = useAuthStore((s) => s.isLoading);
+	const segments = useSegments();
+	const router = useRouter();
+	// Undefined until the root navigator has actually mounted. Dispatching a
+	// navigation action before that produces the "not handled by any navigator"
+	// warning and the redirect is dropped on the floor.
+	const rootNavigationState = useRootNavigationState();
+	const navigatorReady = !!rootNavigationState?.key;
+
+	useNavigationPersistence();
+
+	// Handle auth state and route protection
+	useEffect(() => {
+		if (!isInitialized || authLoading) return;
+		// Wait for the navigator. This effect re-runs when navigatorReady flips,
+		// so the redirect still happens - just once there is something to receive it.
+		if (!navigatorReady) return;
+
+		// Skip auth check if Supabase is not configured (development mode)
+		if (!isSupabaseConfigured()) return;
+
+		const inAuthGroup = segments[0] === "auth";
+		const inAdminGroup = segments[0] === "admin";
+		// The recovery link establishes a real session, so without this the guard
+		// would bounce the user into the app before they set a new password.
+		const onResetPassword = segments[1] === "reset-password";
+
+		if (!user && !inAuthGroup) {
+			// Redirect to login if not authenticated
+			router.replace("/auth/login");
+		} else if (user && profile && inAuthGroup && !onResetPassword) {
+			// Redirect to home if authenticated WITH profile loaded and trying to access auth screens
+			// Wait for profile to be loaded before navigating away from auth screens
+			router.replace(useModuleStore.getState().getDefaultModuleRoute() as any);
+		}
+	}, [user, profile, segments, isInitialized, authLoading, navigatorReady]);
+
+	return null;
+}
+
 function RootLayoutNav({ onReady }: { onReady: (ready: boolean) => void }) {
 	const { isDark, theme } = useTheme();
 	const {
@@ -209,13 +266,7 @@ function RootLayoutNav({ onReady }: { onReady: (ready: boolean) => void }) {
 		isLoading: authLoading,
 		initialize: initializeAuth,
 	} = useAuthStore();
-	const segments = useSegments();
 	const router = useRouter();
-	// Undefined until the root navigator has actually mounted. Dispatching a
-	// navigation action before that produces the "not handled by any navigator"
-	// warning and the redirect is dropped on the floor.
-	const rootNavigationState = useRootNavigationState();
-	const navigatorReady = !!rootNavigationState?.key;
 	const [isInitialized, setIsInitialized] = useState(false);
 	useEffect(() => {
 		if (isInitialized) onReady(true);
@@ -241,11 +292,11 @@ function RootLayoutNav({ onReady }: { onReady: (ready: boolean) => void }) {
 		}
 	});
 
-	useNavigationPersistence();
-
 	// Initialize sync manager - handles fetching/syncing data with Supabase
 	const { syncState, isFetching } = useSyncManager();
+	useBloomSync(isInitialized ? user?.id : undefined);
 	useWidgetSync(theme);
+	useDayCard();
 
 	// Initialize auth on mount
 	useEffect(() => {
@@ -301,7 +352,7 @@ function RootLayoutNav({ onReady }: { onReady: (ready: boolean) => void }) {
 				if (handleAppUpdate(data)) return;
 
 				if (
-					String(data?.type ?? "").startsWith("habit_reminder") &&
+					(data?.type === "day_card" || String(data?.type ?? "").startsWith("habit_reminder")) &&
 					response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER
 				) {
 					void handleHabitNotificationAction(response);
@@ -350,32 +401,6 @@ function RootLayoutNav({ onReady }: { onReady: (ready: boolean) => void }) {
 		};
 	}, [router]);
 
-	// Handle auth state and route protection
-	useEffect(() => {
-		if (!isInitialized || authLoading) return;
-		// Wait for the navigator. This effect re-runs when navigatorReady flips,
-		// so the redirect still happens - just once there is something to receive it.
-		if (!navigatorReady) return;
-
-		// Skip auth check if Supabase is not configured (development mode)
-		if (!isSupabaseConfigured()) return;
-
-		const inAuthGroup = segments[0] === "auth";
-		const inAdminGroup = segments[0] === "admin";
-		// The recovery link establishes a real session, so without this the guard
-		// would bounce the user into the app before they set a new password.
-		const onResetPassword = segments[1] === "reset-password";
-
-		if (!user && !inAuthGroup) {
-			// Redirect to login if not authenticated
-			router.replace("/auth/login");
-		} else if (user && profile && inAuthGroup && !onResetPassword) {
-			// Redirect to home if authenticated WITH profile loaded and trying to access auth screens
-			// Wait for profile to be loaded before navigating away from auth screens
-			router.replace(useModuleStore.getState().getDefaultModuleRoute() as any);
-		}
-	}, [user, profile, segments, isInitialized, authLoading, navigatorReady]);
-
 	// What shows behind a screen that hasn't drawn yet. The default is grey.
 	const navigationTheme = useMemo(() => {
 		const base = isDark ? DarkTheme : DefaultTheme;
@@ -405,6 +430,7 @@ function RootLayoutNav({ onReady }: { onReady: (ready: boolean) => void }) {
 
 	return (
 		<NavigationThemeProvider value={navigationTheme}>
+			<RouteGuard isInitialized={isInitialized} />
 			<Stack>
 				<Stack.Screen name="(tabs)" options={{ headerShown: false }} />
 				<Stack.Screen name="auth" options={{ headerShown: false }} />

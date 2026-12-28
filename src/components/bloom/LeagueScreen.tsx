@@ -7,7 +7,7 @@ import { useLeagueActions, useLeagueStore } from "@/src/context/leagueStore";
 import { Theme, useColors, useTheme } from "@/src/context/themeContext";
 import type { StageId } from "@/src/services/game/xp";
 import { LeagueMember, LeagueTable, TIERS } from "@/src/services/leagueService";
-import { mix, readableOn } from "@/src/utils/color";
+import { labelOn, mix } from "@/src/utils/color";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -201,7 +201,7 @@ function Table({ table, theme, s }: { table: LeagueTable; theme: Theme; s: Style
 }
 
 function Row({ m, theme, s }: { m: LeagueMember; theme: Theme; s: Styles }) {
-	const ink = m.me ? readableOn(theme.primary) : theme.text;
+	const ink = m.me ? labelOn(theme.primary) : theme.text;
 	return (
 		<View
 			style={[s.row, m.me && { backgroundColor: theme.primary }]}
@@ -381,7 +381,7 @@ const createStyles = (theme: Theme) =>
 			paddingHorizontal: 28,
 			marginTop: 16,
 		},
-		buttonText: { fontSize: 16, fontWeight: "700", color: readableOn(theme.primary) },
+		buttonText: { fontSize: 16, fontWeight: "700", color: labelOn(theme.primary) },
 		leave: { minHeight: 48, alignItems: "center", justifyContent: "center" },
 		leaveText: { fontSize: 14, fontWeight: "600", color: theme.textSecondary },
 	});

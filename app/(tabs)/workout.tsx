@@ -25,12 +25,12 @@ import { Theme, useColors, useTheme } from "@/src/context/themeContext";
 import { useWorkoutStore } from "@/src/context/workoutStoreDB";
 import { useTabPersistence } from "@/src/hooks/useNavigationPersistence";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useFocusEffect } from "@react-navigation/native"; // not expo-router's: that one re-renders on every page change
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useModuleRedirect } from "@/src/hooks/useModuleRedirect";
-import { useIsFocused } from "@react-navigation/native";
 import { HeaderLink, PageHeader, Sections } from "@/src/components/bloom/world/World";
 import { useBloomUi, useGoHome } from "@/src/context/bloomUiStore";
-import React, { useEffect, useState, useRef } from "react";
+import React, { memo, useCallback, useEffect, useState, useRef } from "react";
 import {
 	BackHandler,
 	Animated,
@@ -68,7 +68,22 @@ const tabs: { key: TabType; label: string; icon: string }[] = [
 /** Bloom: the pages behind the Food table. */
 const FOOD_PAGES: Partial<Record<SubTab, string>> = { water: "Water", gut: "Gut health", fasting: "Fasting", insights: "Food insights" };
 
-export default function WorkoutTrackerScreen() {
+// Kept as it is while the pages around it change (memo), or arriving here draws it all again.
+export default memo(WorkoutTrackerScreen);
+
+/** Reads `?open=` from a link. Apart from the screen, because it re-renders on every page change. */
+function LinkedPart({ onOpen }: { onOpen: (part: string) => void }) {
+	const router = useRouter();
+	const { open } = useLocalSearchParams<{ open?: string }>();
+	useEffect(() => {
+		if (!open) return;
+		onOpen(open);
+		router.setParams({ open: undefined });
+	}, [open, onOpen, router]);
+	return null;
+}
+
+function WorkoutTrackerScreen() {
 	// Live width - the module-level one is frozen at load and goes stale on rotation.
 	const { width } = useWindowDimensions();
 	const router = useRouter();
@@ -78,7 +93,6 @@ export default function WorkoutTrackerScreen() {
 		useWorkoutStore();
 	const { profile: authProfile, user } = useAuthStore();
 	const bloom = useIsBloom();
-	const focused = useIsFocused();
 	const { isModuleEnabled, _hasHydrated } = useModuleStore();
 
 	// Subscription checks for workout limits
@@ -99,13 +113,10 @@ export default function WorkoutTrackerScreen() {
 	useEffect(() => setFoodPart("hydration"), [activeTab]);
 	useGoHome("/workout", () => setActiveTab("dashboard"));
 	// The water widget opens the Food page.
-	const { open } = useLocalSearchParams<{ open?: string }>();
-	useEffect(() => {
-		if (!open || !tabLoaded) return;
+	const openLinked = useCallback((open: string) => {
 		setActiveTab(open === "food" ? "nutrition" : "dashboard");
 		setFoodPart("hydration");
-		router.setParams({ open: undefined });
-	}, [open, tabLoaded]);
+	}, [setActiveTab]);
 	const [tabIndicatorAnim] = useState(new Animated.Value(0));
 	const [showActiveWorkout, setShowActiveWorkout] = useState(false);
 	/** A new key reopens the workout: Android closes a modal on a hardware Escape key without telling us. */
@@ -149,23 +160,26 @@ export default function WorkoutTrackerScreen() {
 		}
 	}, [tabLoaded]); // Only run once when tabLoaded changes
 
-	// Picked "Workout" from the lotus button. Same limit check as Start.
+	// Picked from the lotus button. NutriPlan opens the meal form and clears that one itself.
 	const intent = useBloomUi((s) => s.intent);
 	useEffect(() => {
-		if (!bloom || intent !== "workout" || !tabLoaded) return;
-		useBloomUi.getState().setIntent(null);
-		setActiveTab("dashboard");
+		if (!bloom || !tabLoaded || !intent || intent === "habit") return;
+		if (intent !== "meal") useBloomUi.getState().setIntent(null);
+		setActiveTab(intent === "workout" ? "dashboard" : "nutrition");
+		setFoodPart("hydration");
 	}, [bloom, intent, tabLoaded]);
 	// Back from a page inside FitZone goes up one level before leaving.
-	useEffect(() => {
-		if (!bloom || activeTab === "dashboard" || !focused) return;
-		const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-			if (activeTab === "nutrition" && foodPart !== "hydration") setFoodPart("hydration");
-			else setActiveTab(activeTab === "history" || activeTab === "insights" ? "statistics" : "dashboard");
-			return true;
-		});
-		return () => sub.remove();
-	}, [bloom, activeTab, foodPart, focused]);
+	useFocusEffect(
+		useCallback(() => {
+			if (!bloom || activeTab === "dashboard") return;
+			const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+				if (activeTab === "nutrition" && foodPart !== "hydration") setFoodPart("hydration");
+				else setActiveTab(activeTab === "history" || activeTab === "insights" ? "statistics" : "dashboard");
+				return true;
+			});
+			return () => sub.remove();
+		}, [bloom, activeTab, foodPart]),
+	);
 
 	// Show nothing while store is hydrating or tab state is loading
 	if (!_hasHydrated || !tabLoaded) {
@@ -283,6 +297,7 @@ export default function WorkoutTrackerScreen() {
 			: BACK[activeTab];
 		return (
 			<View style={styles.container}>
+				<LinkedPart onOpen={openLinked} />
 				{activeTab !== "dashboard" && (activeTab !== "nutrition" || inFood) && (
 					<PageHeader
 						title={back?.title ?? "Progress"}
@@ -321,6 +336,7 @@ export default function WorkoutTrackerScreen() {
 
 	return (
 		<View style={styles.container}>
+			<LinkedPart onOpen={openLinked} />
 			<StatusBar
 				barStyle={isDark ? "light-content" : "dark-content"}
 				backgroundColor={theme.background}

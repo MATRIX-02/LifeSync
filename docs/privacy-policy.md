@@ -14,7 +14,7 @@ LifeSync is a personal habit, workout, nutrition and money tracker for Android. 
 
 **Account.** Your email address and name, plus your Google account's basic profile if you sign in with Google. These are used to sign you in and sync your data.
 
-**What you enter.** Habits and check-ins, workouts, nutrition, water and fasting logs, accounts, transactions, budgets, bills, savings goals, debts, and Split Wise groups and expenses. This is stored in your LifeSync account so it syncs between devices and survives reinstalling.
+**What you enter.** Habits and check-ins, quiet sittings, reading progress, quests and your chosen character, workouts, nutrition, water and fasting logs, accounts, transactions, budgets, bills, savings goals, debts, and Split Wise groups and expenses. This is stored in your LifeSync account so it syncs between devices and survives reinstalling.
 
 **Split Wise.** Names, amounts and notes you add to a shared group are visible to the other members of that group.
 

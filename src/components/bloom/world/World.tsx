@@ -18,6 +18,11 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
+/** The clock's colour, set by the page being looked at. Its own component, so switching pages doesn't redraw them. */
+function Clock({ light }: { light: boolean }) {
+	return useIsFocused() ? <StatusBar barStyle={light ? "light-content" : "dark-content"} /> : null;
+}
+
 /** How the page meets the picture. Each module has its own. */
 export type Edge = "bank" | "slash" | "shelf" | "ripple" | "bench" | "none";
 
@@ -135,7 +140,6 @@ export function World({
 	const { width } = useWindowDimensions();
 	const top = useTopInset();
 	const still = useReducedMotion();
-	const focused = useIsFocused();
 	const total = height + top;
 	const scroll = useSharedValue(0);
 	/** What's under the clock: the picture, its painted continuation, or the page. */
@@ -168,9 +172,12 @@ export function World({
 		transform: [{ translateY: still ? 0 : scroll.value * 0.25 }],
 	}));
 
+	// Gone before it reaches the clock and the camera.
+	const heading = useAnimatedStyle(() => ({ opacity: interpolate(scroll.value, [8, 44], [1, 0], Extrapolation.CLAMP) }));
+
 	return (
 		<View style={{ flex: 1, backgroundColor: theme.background }}>
-			{focused && <StatusBar barStyle={!past || isDark ? "light-content" : "dark-content"} />}
+			<Clock light={!past || isDark} />
 			<Animated.ScrollView
 				onScroll={onScroll}
 				scrollEventThrottle={16}
@@ -209,7 +216,7 @@ export function World({
 					{stage?.(scroll)}
 					<PageEdge edge={edge} width={width} theme={theme} />
 					<Animated.View style={[{ position: "absolute", top: top + 10, left: 20, right: 16 }, words]}>
-						<View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+						<Animated.View style={[{ flexDirection: "row", alignItems: "flex-start", gap: 12 }, heading]}>
 							{onBack && <BackButton color="#FFFFFF" onPress={onBack} />}
 							<View style={{ flex: 1 }}>
 								<Text style={styles.title} accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>
@@ -218,7 +225,7 @@ export function World({
 								{!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
 							</View>
 							{corner}
-						</View>
+						</Animated.View>
 						{nav && <View style={{ marginTop: 6 }}>{nav}</View>}
 					</Animated.View>
 				</View>
@@ -244,10 +251,9 @@ export function PageHeader({
 }) {
 	const { theme, isDark } = useTheme();
 	const top = useTopInset();
-	const focused = useIsFocused();
 	return (
 		<View style={{ paddingTop: top + 8, paddingHorizontal: 20, backgroundColor: theme.background }}>
-			{focused && <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />}
+			<Clock light={isDark} />
 			<View style={{ flexDirection: "row", alignItems: "center", minHeight: 44, gap: 10 }}>
 				{onBack && <BackButton color={theme.text} onPress={onBack} />}
 				<Text

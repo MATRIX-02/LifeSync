@@ -1,9 +1,9 @@
+import { SheetModal as Modal } from "@/src/components/bloom/sheet";
 import { Theme } from "@/src/context/themeContext";
 import { GroupInvitation } from "@/src/types/finance";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React from "react";
 import {
-	Modal,
 	ScrollView,
 	StyleSheet,
 	Text,

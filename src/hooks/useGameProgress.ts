@@ -5,6 +5,7 @@ import { useFinanceStore } from "@/src/context/financeStoreDB";
 import { useGameStore } from "@/src/context/gameStore";
 import { useHabitStore } from "@/src/context/habitStoreDB";
 import { useWorkoutStore } from "@/src/context/workoutStoreDB";
+import { useBloomSettled } from "@/src/services/bloomSync";
 import { computeProgress, dayNumber, GameProgress } from "@/src/services/game/xp";
 
 // One result shared by every screen that shows XP. The stores replace their
@@ -45,5 +46,7 @@ export function useGameReady() {
 	const habits = useHabitStore((s) => s.hasLoaded);
 	const workouts = useWorkoutStore((s) => !s.isLoading);
 	const finance = useFinanceStore((s) => s.lastLoadedAt !== null);
-	return habits && workouts && finance;
+	// Quests and sittings made on another phone.
+	const extra = useBloomSettled(useAuthStore((s) => s.user?.id));
+	return habits && workouts && finance && extra;
 }

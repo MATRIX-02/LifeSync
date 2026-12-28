@@ -1,3 +1,4 @@
+import { SheetModal as Modal, useSheetStyles } from "@/src/components/bloom/sheet";
 import { Alert } from "@/src/components/CustomAlert";
 import { Theme, useColors } from "@/src/context/themeContext";
 import {
@@ -14,7 +15,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
 	ActivityIndicator,
 	Linking,
-	Modal,
 	Pressable,
 	ScrollView,
 	StyleSheet,
@@ -40,7 +40,8 @@ const formatSize = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`
  */
 export function AppUpdatesSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
 	const theme = useColors();
-	const s = useMemo(() => createStyles(theme), [theme]);
+	const plain = useMemo(() => createStyles(theme), [theme]);
+	const s = useSheetStyles(plain, theme, { overlay: ["overlay"], sheet: ["sheet"], header: ["header"], title: ["title"], open: ["infoCard"], button: ["primary"], buttonText: ["primaryText"], quiet: ["secondaryWide"], quietText: ["secondaryText"], hide: ["handle"] });
 	const [loading, setLoading] = useState(false);
 	const [release, setRelease] = useState<LatestRelease | null>(null);
 	const [installed, setInstalled] = useState<LatestRelease | null>(null);

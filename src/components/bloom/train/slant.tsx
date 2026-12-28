@@ -1,4 +1,4 @@
-import { inkOn } from "@/src/utils/color";
+import { labelOn } from "@/src/utils/color";
 import { PressableScale } from "@/src/components/PressableScale";
 import { useColors } from "@/src/context/themeContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -35,8 +35,8 @@ export function Slanted({ label, icon, color, onPress }: { label: string; icon?:
 	return (
 		<PressableScale onPress={onPress} pressedScale={0.97} accessibilityRole="button" style={{ height: 58, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, paddingHorizontal: 34 }}>
 			<SlantBar color={fill} />
-			{icon && <Ionicons name={icon as any} size={21} color={inkOn(fill)} />}
-			<Text style={{ fontSize: 18, fontWeight: "800", color: inkOn(fill) }} numberOfLines={1}>
+			{icon && <Ionicons name={icon as any} size={21} color={labelOn(fill)} />}
+			<Text style={{ fontSize: 18, fontWeight: "800", color: labelOn(fill) }} numberOfLines={1}>
 				{label}
 			</Text>
 		</PressableScale>

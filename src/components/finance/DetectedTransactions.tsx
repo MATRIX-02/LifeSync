@@ -4,6 +4,7 @@
 //   - one-time nudge to turn detection on
 // Detection pipeline: src/services/transactionDetection/.
 
+import { useSheetStyles } from "@/src/components/bloom/sheet";
 import TransactionDetectionSettings from "@/src/components/finance/TransactionDetectionSettings";
 import { TransactionPrompt } from "@/src/components/finance/TransactionPrompt";
 import { Theme } from "@/src/context/themeContext";
@@ -22,7 +23,14 @@ interface Props {
 }
 
 export default function DetectedTransactions({ theme, currency, hasAccounts }: Props) {
-	const styles = useMemo(() => createStyles(theme), [theme]);
+	const plain = useMemo(() => createStyles(theme), [theme]);
+	const styles = useSheetStyles(plain, theme, { open: ["banner", "nudge"] }, {
+		banner: { marginHorizontal: 20, paddingVertical: 6, marginBottom: 14 },
+		nudge: { marginHorizontal: 20, paddingVertical: 6, marginBottom: 14 },
+		bannerIcon: { width: 44, height: 44, borderRadius: 22 },
+		bannerTitle: { fontSize: 16 },
+		bannerSub: { fontSize: 14, lineHeight: 20 },
+	});
 	const { pendingTransactions, settings, focusId, setFocusId, refresh } =
 		useTransactionDetectionStore();
 

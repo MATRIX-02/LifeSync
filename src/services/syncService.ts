@@ -8,6 +8,7 @@ import { supabase } from "../config/supabase";
 import { logToDbLog } from "../context/habitStoreDB";
 import { customExerciseToDb } from "../context/workoutStoreDB/helpers";
 import { stripServerBalances } from "../context/financeStoreDB/helpers";
+import { eraseBloom } from "./bloomSync";
 import { leaveLeague } from "./leagueService";
 import { getQueueState } from "./writeQueue";
 
@@ -1393,6 +1394,8 @@ export const deleteAllCloudData = async (
 		if (!module || module === "all") {
 			// Name, tier and past weeks in the leagues.
 			if (!(await leaveLeague(true))) throw new Error("Couldn't erase your league data");
+			// Quests, character, reading and quiet minutes, here and on other phones.
+			await eraseBloom(userId);
 		}
 
 		// Study Hub was removed from the app, but users may still have rows from

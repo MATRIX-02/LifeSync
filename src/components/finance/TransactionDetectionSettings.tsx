@@ -2,6 +2,9 @@
 // Opened from Settings → Finance. How detection works: see
 // src/services/transactionDetection/notificationListener.ts.
 
+import { useSheetStyles } from "@/src/components/bloom/sheet";
+import { useIsBloom } from "@/src/context/gameStore";
+import { clearOfNotch } from "@/src/components/SafeAreaFrame";
 import { Alert } from "@/src/components/CustomAlert";
 import { useFinanceStore } from "@/src/context/financeStoreDB";
 import { Theme } from "@/src/context/themeContext";
@@ -60,7 +63,25 @@ interface Props {
 }
 
 export default function TransactionDetectionSettings({ visible, onClose, theme }: Props) {
-	const styles = createStyles(theme);
+	const bloom = useIsBloom();
+	const styles = useSheetStyles(createStyles(theme), theme, {
+		title: ["title"],
+		label: ["sectionLabel"],
+		open: ["card"],
+		button: ["primaryButton"],
+		buttonText: ["primaryButtonText"],
+	}, {
+		title: { textAlign: "center" },
+		content: { paddingHorizontal: 22 },
+		sectionLabel: { fontSize: 18, marginTop: 10, marginLeft: 0 },
+		row: { paddingHorizontal: 0, paddingVertical: 14 },
+		rowIcon: { width: 40, height: 40, borderRadius: 20 },
+		rowName: { fontSize: 16 },
+		rowDesc: { fontSize: 14, lineHeight: 20 },
+		intro: { fontSize: 15, lineHeight: 22 },
+		divider: { height: 0 },
+		hint: { fontSize: 14, lineHeight: 20, color: theme.textSecondary, marginTop: 0 },
+	});
 	const { accounts } = useFinanceStore();
 	const {
 		settings,
@@ -303,11 +324,12 @@ export default function TransactionDetectionSettings({ visible, onClose, theme }
 								value={settings.enabled}
 								onValueChange={(v) => void toggleEnabled(v)}
 								trackColor={{ true: theme.primary }}
+								thumbColor={bloom ? "#FFFFFF" : undefined}
 							/>
 						</View>
 					</View>
 
-					<Text style={styles.sectionLabel}>ACCESS</Text>
+					<Text style={styles.sectionLabel}>{bloom ? "Access" : "ACCESS"}</Text>
 					<View style={styles.card}>
 						<AccessRow
 							icon="notifications"
@@ -335,7 +357,7 @@ export default function TransactionDetectionSettings({ visible, onClose, theme }
 						</Text>
 					)}
 
-					<Text style={styles.sectionLabel}>OPTIONS</Text>
+					<Text style={styles.sectionLabel}>{bloom ? "Options" : "OPTIONS"}</Text>
 					<View style={styles.card}>
 						<View style={styles.row}>
 							<View style={[styles.rowIcon, { backgroundColor: theme.accent + "20" }]}>
@@ -352,6 +374,7 @@ export default function TransactionDetectionSettings({ visible, onClose, theme }
 								value={settings.notify}
 								onValueChange={(v) => void setNotify(v)}
 								trackColor={{ true: theme.primary }}
+								thumbColor={bloom ? "#FFFFFF" : undefined}
 							/>
 						</View>
 						<View style={styles.divider} />
@@ -428,7 +451,7 @@ export default function TransactionDetectionSettings({ visible, onClose, theme }
 						)}
 					</View>
 
-					<Text style={styles.sectionLabel}>LINKED CARDS & ACCOUNTS</Text>
+					<Text style={styles.sectionLabel}>{bloom ? "Linked cards & accounts" : "LINKED CARDS & ACCOUNTS"}</Text>
 					<View style={styles.card}>
 						{linkedRows.length === 0 ? (
 							<Text style={[styles.rowDesc, { padding: 14 }]}>
@@ -513,7 +536,7 @@ export default function TransactionDetectionSettings({ visible, onClose, theme }
 					)}
 
 					<View style={styles.sectionHeader}>
-						<Text style={styles.sectionLabel}>RECENT ALERTS SEEN</Text>
+						<Text style={styles.sectionLabel}>{bloom ? "Recent alerts seen" : "RECENT ALERTS SEEN"}</Text>
 						<View style={{ flexDirection: "row", gap: 16 }}>
 							<TouchableOpacity onPress={() => void reload()}>
 								<Text style={styles.grantText}>Refresh</Text>
@@ -607,7 +630,7 @@ const createStyles = (theme: Theme) =>
 			alignItems: "center",
 			justifyContent: "space-between",
 			paddingHorizontal: 20,
-			paddingTop: 48,
+			paddingTop: clearOfNotch(48),
 			paddingBottom: 12,
 		},
 		title: { fontSize: 18, fontWeight: "700", color: theme.text },

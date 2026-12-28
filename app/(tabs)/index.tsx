@@ -2,6 +2,7 @@ import { Alert } from "@/src/components/CustomAlert";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, {
+	memo,
 	useCallback,
 	useEffect,
 	useMemo,
@@ -65,7 +66,7 @@ import { createStyles } from "@/src/styles/habitsScreen.styles";
 const { width } = Dimensions.get("window");
 
 /** A library habit in the shape the form saves. */
-const presetValues = ({ preset, group }: PresetPick): HabitFormValues => ({
+const presetValues = ({ preset, group }: { preset: PresetPick["preset"]; group: { color: string } }): HabitFormValues => ({
 	name: preset.name,
 	description: preset.why,
 	question: preset.question,
@@ -159,7 +160,10 @@ const sortMenuEnter = () => {
 // without changing the layout.
 const HEADER_HIT_SLOP = { top: 11, bottom: 11, left: 6, right: 6 };
 
-export default function DashboardScreen() {
+// Kept as it is while the pages around it change (memo), or arriving here draws it all again.
+export default memo(DashboardScreen);
+
+function DashboardScreen() {
 	const router = useRouter();
 	const { isDark, toggleTheme } = useTheme();
 	const theme = useColors();
@@ -215,6 +219,14 @@ export default function DashboardScreen() {
 		setLibraryOpen(true);
 		useBloomUi.getState().setIntent(null);
 	}, [bloom, intent]);
+	// A habit taken from a book, opened in the form to be looked over first.
+	const seed = useBloomUi((s) => s.seed);
+	useEffect(() => {
+		if (!bloom || !seed) return;
+		setPreset(presetValues({ preset: seed.preset, group: seed }));
+		setModalVisible(true);
+		useBloomUi.getState().setSeed(null);
+	}, [bloom, seed]);
 	useEffect(() => {
 		if (!managing) return;
 		const sub = BackHandler.addEventListener("hardwareBackPress", () => {

@@ -7,7 +7,7 @@ import { useColors } from "@/src/context/themeContext";
 import { LENGTHS, Practice, PRACTICES, SOUNDS } from "@/src/data/calm";
 import { useGameProgress } from "@/src/hooks/useGameProgress";
 import { dayNumber } from "@/src/services/game/xp";
-import { mix, readableOn } from "@/src/utils/color";
+import { labelOn, mix } from "@/src/utils/color";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
@@ -166,7 +166,7 @@ function Setup({ practice, onClose, onStart }: { practice: Practice | null; onCl
 	const { lengths, sound, setSound, setLength } = useCalmStore();
 	if (!practice) return null;
 	const minutes = lengths[practice.id] ?? practice.minutes;
-	const ink = readableOn(theme.primary);
+	const ink = labelOn(theme.primary);
 	return (
 		<Sheet visible title={practice.name} onClose={onClose}>
 			<Text style={{ fontSize: 16, lineHeight: 24, color: theme.textSecondary }}>{practice.about}</Text>

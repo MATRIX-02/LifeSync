@@ -2,7 +2,7 @@ import { PressableScale } from "@/src/components/PressableScale";
 import { SCENES } from "@/src/constants/scenes";
 import { useColors } from "@/src/context/themeContext";
 import { HabitPreset, PRESET_GROUPS, PRESET_PATHS, PresetGroup, presetById } from "@/src/data/habitPresets";
-import { mix, readableOn } from "@/src/utils/color";
+import { labelOn, mix } from "@/src/utils/color";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -82,9 +82,9 @@ export function HabitLibrary({ visible, taken, onClose, onAdd, onEdit, onBlank }
 									accessibilityLabel={picks.length ? `Add ${path.name}: ${picks.map((p) => p.preset.name).join(", ")}` : `${path.name} already added`}
 								>
 									{busy === path.id ? (
-										<ActivityIndicator color={readableOn(theme.primary)} />
+										<ActivityIndicator color={labelOn(theme.primary)} />
 									) : (
-										<Text style={{ fontSize: 14, fontWeight: "700", color: picks.length ? readableOn(theme.primary) : "#FFFFFF" }}>
+										<Text style={{ fontSize: 14, fontWeight: "700", color: picks.length ? labelOn(theme.primary) : "#FFFFFF" }}>
 											{picks.length ? `Add ${picks.length} habits` : "All added"}
 										</Text>
 									)}

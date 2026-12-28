@@ -4,7 +4,7 @@ import { useWorkoutStore } from "@/src/context/workoutStoreDB";
 import { longestRest, muscleHeat, recentSessions } from "@/src/services/game/training";
 import { dayNumber } from "@/src/services/game/xp";
 import type { WorkoutPlan } from "@/src/context/workoutStoreDB/types";
-import { mix, readableOn } from "@/src/utils/color";
+import { labelOn, mix, readableOn } from "@/src/utils/color";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -62,7 +62,7 @@ export function BloomTrain(p: Props) {
 	const lead = currentSession ?? p.next;
 	const others = workoutPlans.filter((w) => w.id !== p.next?.id).slice(0, 4);
 	const recent = workoutSessions.filter((s) => s.isCompleted !== false).slice(0, 3);
-	const ink = readableOn(theme.primary) === "#FFFFFF" ? "#FFFFFF" : mix(theme.primary, "#000000", 0.8);
+	const ink = labelOn(theme.primary) === "#FFFFFF" ? "#FFFFFF" : mix(theme.primary, "#000000", 0.8);
 
 	return (
 		<World

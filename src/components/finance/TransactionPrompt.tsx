@@ -3,10 +3,11 @@
  * Shows detected transactions and allows user to add them to finance tracker
  */
 
+import { SheetModal as Modal, useSheetStyles } from "@/src/components/bloom/sheet";
 import { Alert } from "@/src/components/CustomAlert";
 import { useFinanceStore } from "@/src/context/financeStoreDB";
 import { playMoneyMoment } from "@/src/components/bloom/moments/moneyMoment";
-import { useGameStore } from "@/src/context/gameStore";
+import { useGameStore, useIsBloom } from "@/src/context/gameStore";
 import { Theme, useTheme } from "@/src/context/themeContext";
 import { useTransactionDetectionStore } from "@/src/context/transactionDetectionStore";
 import { useFinanceCategories } from "@/src/hooks/useFinanceCategories";
@@ -23,7 +24,6 @@ import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
 import {
 	KeyboardAvoidingView,
-	Modal,
 	Platform,
 	ScrollView,
 	StyleSheet,
@@ -50,7 +50,22 @@ export function TransactionPrompt({
 	currency = "₹",
 }: TransactionPromptProps) {
 	const { theme } = useTheme();
-	const styles = createStyles(theme);
+	const bloom = useIsBloom();
+	const styles = useSheetStyles(createStyles(theme), theme, {
+		overlay: ["overlay"],
+		sheet: ["container"],
+		header: ["header"],
+		title: ["headerTitle"],
+		label: ["inputLabel", "sectionTitle"],
+		number: ["amountText"],
+		open: ["merchantSection"],
+		chip: ["typeButton", "categoryChip", "accountChip"],
+		chipText: ["typeButtonText", "categoryChipText", "accountChipText"],
+		quiet: ["dismissButton"],
+		quietText: ["dismissButtonText"],
+		button: ["addButton"],
+		buttonText: ["addButtonText"],
+	}, { addButton: { marginTop: 0, marginBottom: 0 }, sourceIcon: { display: "none" }, container: { paddingHorizontal: 6 }, actions: { borderTopWidth: 0 } });
 	const insets = useSafeAreaInsets();
 	const financeCategories = useFinanceCategories();
 	const { accounts, addTransaction, updateAccount } = useFinanceStore();
@@ -225,8 +240,10 @@ export function TransactionPrompt({
 			<KeyboardAvoidingView
 				style={styles.overlay}
 				behavior={Platform.OS === "ios" ? "padding" : "height"}
+				// The Bloom sheet makes room for the keyboard itself.
+				enabled={!bloom}
 			>
-				<View style={[styles.container, { paddingBottom: insets.bottom }]}>
+				<View style={[styles.container, !bloom && { paddingBottom: insets.bottom }]}>
 					{/* Header */}
 					<View style={styles.header}>
 						<View style={styles.headerLeft}>

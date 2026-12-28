@@ -2,7 +2,7 @@ import { PressableScale } from "@/src/components/PressableScale";
 import { Theme } from "@/src/context/themeContext";
 import { useQuests } from "@/src/hooks/useQuests";
 import { QUEST_BONUS } from "@/src/services/game/quests";
-import { readableOn } from "@/src/utils/color";
+import { labelOn } from "@/src/utils/color";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -53,7 +53,7 @@ export function Quests({ theme }: { theme: Theme }) {
 								accessibilityRole="button"
 								accessibilityLabel={`Collect ${q.xp} XP for ${q.title}`}
 							>
-								<Text style={{ fontSize: 14, fontWeight: "700", color: readableOn(theme.primary) }}>Collect {q.xp}</Text>
+								<Text style={{ fontSize: 14, fontWeight: "700", color: labelOn(theme.primary) }}>Collect {q.xp}</Text>
 							</PressableScale>
 						</Animated.View>
 					) : (

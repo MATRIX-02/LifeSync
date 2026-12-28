@@ -170,10 +170,18 @@
 				"expo-notifications",
 				{
 					"icon": "./assets/images/notification-icon.png",
-					"color": "#1FD1A0",
+					"color": "#0B1026",
 					"defaultChannel": "default",
 					"modes": "productionMode",
 					"sounds": [
+						"./assets/sounds/notifications/ls_petal.wav",
+						"./assets/sounds/notifications/ls_glass.wav",
+						"./assets/sounds/notifications/ls_dew.wav",
+						"./assets/sounds/notifications/ls_bamboo.wav",
+						"./assets/sounds/notifications/ls_koto.wav",
+						"./assets/sounds/notifications/ls_bowl.wav",
+						"./assets/sounds/notifications/ls_alarm_dawn.wav",
+						"./assets/sounds/notifications/ls_alarm_temple.wav",
 						"./assets/sounds/notifications/ls_alarm_classic.wav",
 						"./assets/sounds/notifications/ls_alarm_digital.wav",
 						"./assets/sounds/notifications/ls_alarm_morning.wav",
@@ -195,6 +203,8 @@
 				{ "image": "./assets/images/splash-icon.png", "imageWidth": 200, "resizeMode": "contain", "backgroundColor": "#0B1026" }
 			],
 			"./plugins/withAnimatedSplash.js",
+			"./plugins/withDayActivity.js",
+			"expo-live-activity",
 			"expo-web-browser",
 			"expo-secure-store",
 			"./plugins/withSmsPermission",

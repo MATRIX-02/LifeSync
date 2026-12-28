@@ -188,7 +188,7 @@ when the process started, which the payment listener can put off for days;
 node scripts/ota.mjs --message "Fix detected-payment scrolling"
 ```
 
-Use the script, not `npm run ota`. EAS takes at most 1,000 files per update and
+`npm run ota -- --message "..."` does the same. Don't call `eas update` yourself: EAS takes at most 1,000 files per update and
 the app has about 1,250, so the script leaves out the exercise thumbnails that
 every APK since 3.0.0 already has. To try an update first, build an APK with
 another channel name in `AndroidManifest.xml` and pass `--channel <name>`.

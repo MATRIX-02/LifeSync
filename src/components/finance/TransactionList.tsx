@@ -1,5 +1,6 @@
 // Transaction List - Full transaction history with filters
 
+import { SheetModal as Modal, useSheetStyles } from "@/src/components/bloom/sheet";
 import { useOpenStyles } from "@/src/components/bloom/open";
 import { Alert } from "@/src/components/CustomAlert";
 import { supabase } from "@/src/config/supabase";
@@ -25,7 +26,6 @@ import React, {
 import {
 	ActivityIndicator,
 	FlatList,
-	Modal,
 	RefreshControl,
 	ScrollView,
 	StyleSheet,
@@ -250,9 +250,24 @@ export default function TransactionList({
 	// Bloom adds from the lotus button in the bar.
 	const bloom = useIsBloom();
 
-	const styles = useOpenStyles(createStyles(theme), theme, {
-		row: ["transactionItem"],
-	});
+	const styles = useSheetStyles(
+		useOpenStyles(createStyles(theme), theme, { row: ["transactionItem"] }),
+		theme,
+		{
+			card: ["popover"],
+			label: ["filterLabel"],
+			chip: ["quickFilter", "categoryFilterOption"],
+			chipText: ["quickFilterText", "categoryFilterText"],
+			button: ["doneButton"],
+			buttonText: ["doneButtonText"],
+			open: ["detailRows"],
+			row: ["detailRow"],
+			quiet: ["editButton", "deleteButton"],
+			quietText: ["editButtonText", "deleteButtonText"],
+			number: ["detailAmount"],
+		},
+		{ detailIcon: { borderRadius: 40 }, doneButton: { minHeight: 48, marginTop: 0, marginBottom: 0 }, detailLabel: { fontSize: 15 }, detailValue: { fontSize: 15 } },
+	);
 	const categories = useFinanceCategories();
 	const { refreshing, onRefresh } = useModuleRefresh("finance");
 
@@ -1287,7 +1302,7 @@ export default function TransactionList({
 								</View>
 								<ScrollView
 									style={{ maxHeight: 350, marginBottom: 20 }}
-									showsVerticalScrollIndicator={true}
+									showsVerticalScrollIndicator={!bloom}
 								>
 									<View style={styles.detailRows}>
 										<View style={styles.detailRow}>

@@ -6,6 +6,8 @@ import { project, rubberband, springs } from "@/src/utils/motion";
 // only collects and validates values - the caller decides what to persist and
 // which reminders to schedule.
 import { Alert } from "@/src/components/CustomAlert";
+import { HabitForm } from "@/src/components/bloom/habits/HabitForm";
+import { useIsBloom } from "@/src/context/gameStore";
 import { PerDaySection } from "@/src/components/habits/PerDaySection";
 import {
 	SoundPickerModal,
@@ -246,6 +248,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 	const theme = useColors();
 	const styles = useMemo(() => createStyles(theme), [theme]);
 	const isEdit = !!habit;
+	const bloom = useIsBloom();
 
 	const [name, setName] = useState("");
 	const [description, setDescription] = useState("");
@@ -485,6 +488,101 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 
 	const frequencyLabel = describeFrequency(frequency, reminderTime);
 	const previewIcon = icon || "checkmark-circle-outline";
+
+	const timePicker = showTimePicker && (
+			<View style={styles.timePickerContainer}>
+				<DateTimePicker
+					value={toDate(reminderTime)}
+					mode="time"
+					display={Platform.OS === "ios" ? "spinner" : "default"}
+					onChange={handleTimeChange}
+					textColor={theme.text}
+					themeVariant={theme.mode}
+				/>
+				{Platform.OS === "ios" && (
+					<TouchableOpacity
+						style={[
+							styles.timePickerDone,
+							{ backgroundColor: color },
+						]}
+						onPress={() => setShowTimePicker(false)}
+					>
+						<Text style={{ color: "#FFFFFF", fontWeight: "600" }}>
+							Done
+						</Text>
+					</TouchableOpacity>
+				)}
+			</View>
+		);
+	const soundPicker = (
+		<SoundPickerModal
+			visible={showSoundPicker}
+			kind={alarmEnabled ? "alarm" : "reminder"}
+			value={alarmEnabled ? alarmSound : reminderSound}
+			onSelect={alarmEnabled ? setAlarmSound : setReminderSound}
+			onClose={() => setShowSoundPicker(false)}
+			defaultLabel={`Settings default: ${soundLabel(
+				alarmEnabled ? defaultAlarmSound : defaultReminderSound,
+			)}`}
+			accent={color}
+		/>
+	);
+	const tone = alarmEnabled ? alarmSound : reminderSound;
+
+	if (bloom) {
+		return (
+			<HabitForm
+				visible={visible}
+				habit={habit}
+				saving={saving}
+				onClose={onClose}
+				onSave={handleSubmit}
+				name={name}
+				onName={setName}
+				color={color}
+				colors={HABIT_COLORS.includes(color) ? HABIT_COLORS : [color, ...HABIT_COLORS]}
+				onColor={setColor}
+				icon={icon}
+				icons={!icon || HABIT_ICONS.includes(icon) ? HABIT_ICONS : [icon, ...HABIT_ICONS]}
+				onIcon={setIcon}
+				days={frequencyType === "specific_days" ? selectedDays : null}
+				onEveryDay={(every) => setFrequencyType(every ? "daily" : "specific_days")}
+				onDay={toggleDay}
+				perDay={perDay}
+				onPerDay={setPerDay}
+				type={habitType}
+				onType={setHabitType}
+				unit={unit}
+				onUnit={setUnit}
+				target={target}
+				onTarget={setTarget}
+				targetType={targetType}
+				onTargetType={setTargetType}
+				remind={reminderEnabled}
+				onRemind={setReminderEnabled}
+				alarm={alarmEnabled}
+				onAlarm={setAlarmEnabled}
+				time={reminderTime}
+				timeLabel={formatTime(toDate(reminderTime))}
+				onPickTime={() => setShowTimePicker(true)}
+				picker={
+					// Inside the sheet: iPhone can't open a second one beside it.
+					<>
+						{timePicker}
+						{soundPicker}
+					</>
+				}
+				soundName={tone ? soundLabel(tone) : `The usual one (${soundLabel(alarmEnabled ? defaultAlarmSound : defaultReminderSound)})`}
+				onPickSound={() => setShowSoundPicker(true)}
+				question={question}
+				onQuestion={setQuestion}
+				description={description}
+				onDescription={setDescription}
+				notes={notes}
+				onNotes={setNotes}
+			/>
+		);
+	}
 
 	return (
 		<Modal
@@ -972,31 +1070,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 								</TouchableOpacity>
 
 								{/* iOS shows inline, Android shows a dialog */}
-								{showTimePicker && (
-									<View style={styles.timePickerContainer}>
-										<DateTimePicker
-											value={toDate(reminderTime)}
-											mode="time"
-											display={Platform.OS === "ios" ? "spinner" : "default"}
-											onChange={handleTimeChange}
-											textColor={theme.text}
-											themeVariant={theme.mode}
-										/>
-										{Platform.OS === "ios" && (
-											<TouchableOpacity
-												style={[
-													styles.timePickerDone,
-													{ backgroundColor: color },
-												]}
-												onPress={() => setShowTimePicker(false)}
-											>
-												<Text style={{ color: "#FFFFFF", fontWeight: "600" }}>
-													Done
-												</Text>
-											</TouchableOpacity>
-										)}
-									</View>
-								)}
+								{timePicker}
 							</View>
 						)}
 
@@ -1056,17 +1130,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 				</Animated.View>
 			</View>
 
-			<SoundPickerModal
-				visible={showSoundPicker}
-				kind={alarmEnabled ? "alarm" : "reminder"}
-				value={alarmEnabled ? alarmSound : reminderSound}
-				onSelect={alarmEnabled ? setAlarmSound : setReminderSound}
-				onClose={() => setShowSoundPicker(false)}
-				defaultLabel={`Settings default: ${soundLabel(
-					alarmEnabled ? defaultAlarmSound : defaultReminderSound,
-				)}`}
-				accent={color}
-			/>
+			{soundPicker}
 		</Modal>
 	);
 };

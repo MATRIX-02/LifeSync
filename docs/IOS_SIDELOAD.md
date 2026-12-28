@@ -61,6 +61,7 @@ Every 7 days, repeat step 4 with the same (or a newer) .ipa. Your data is kept.
 
 - **Apps stop opening after 7 days** unless refreshed (SideStore does this on the phone; Sideloadly needs the PC).
 - Max **3 sideloaded apps** at a time - SideStore itself counts as one.
+- LifeSync has an extension for the Dynamic Island and lock screen, which uses a second **App ID**. A free Apple ID can create 10 a week. If the tool offers to remove extensions, keep it, or the Today card and the workout and fasting timers won't show there.
 - Remote push notifications (admin announcements) don't work. Local reminders (habits, water, bills, pomodoro, fasting) do.
 
 ## Android-only features

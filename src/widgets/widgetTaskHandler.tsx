@@ -3,6 +3,7 @@
 // often with LifeSync closed, so it works from the AsyncStorage snapshots.
 import type { WidgetTaskHandlerProps } from "react-native-android-widget";
 import { markDoneToday } from "../services/habitReminderActions";
+import { refreshDay } from "../services/dayCard";
 import { logWaterInBackground } from "../services/waterReminders";
 import { GLASS_ML, WATER_ACTION } from "./bloom/BloomWidgets";
 import { GAME_WIDGETS, readGameSnapshot, renderGameWidget, writeGameSnapshot } from "./bloom/gameWidgets";
@@ -71,6 +72,7 @@ export async function widgetTaskHandler({
 				await markDoneToday(habitId, habit.target);
 				// The lotus and "to go" on the other widgets.
 				await refreshGameWidgets(colors);
+				await refreshDay();
 			} catch (error) {
 				console.warn("Widget: couldn't log habit", error);
 				habit.done -= 1;

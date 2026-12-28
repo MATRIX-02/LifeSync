@@ -15,7 +15,7 @@ import Svg, { G, Path } from "react-native-svg";
 import { XpBar } from "./BloomHero";
 import { ART_RATIO, CharacterAvatar } from "./CharacterArt";
 import { CharacterSheet } from "./DesignChooser";
-import { Journey } from "./Journey";
+import { Journey } from "./journey/Journey";
 import { LeagueCard } from "./LeagueCard";
 import { LivingCharacter, useNear } from "./LivingCharacter";
 import { petalPath } from "./LotusBloom";
@@ -115,7 +115,7 @@ export function BloomYou({ name, admin, onEdit, onBody, onSignOut }: Props) {
 				</View>
 
 				<Head text="66 days" />
-				<Journey theme={theme} />
+				<Journey />
 
 				<View style={{ paddingHorizontal: 20 }}>
 					<LeagueCard />

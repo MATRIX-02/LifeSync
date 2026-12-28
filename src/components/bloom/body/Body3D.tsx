@@ -2,7 +2,7 @@ import { Stage3D, Stage3DRef } from "@/src/components/exercise3d/Stage3D";
 import type { Theme } from "@/src/context/themeContext";
 import { GROUP_OF, Heat, heatOf } from "@/src/data/exercise3d/muscles";
 import type { MuscleGroup } from "@/src/types/workout";
-import { readableOn } from "@/src/utils/color";
+import { labelOn } from "@/src/utils/color";
 import React, { useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { BodyModel, heatColor } from "./BodyModel";
@@ -74,7 +74,7 @@ export function Body3D({
 							accessibilityState={{ selected: on }}
 							style={[styles.side, on && { backgroundColor: theme.primary }]}
 						>
-							<Text style={{ fontSize: 15, fontWeight: "600", color: on ? readableOn(theme.primary) : theme.textSecondary }}>{side ? "Back" : "Front"}</Text>
+							<Text style={{ fontSize: 15, fontWeight: "600", color: on ? labelOn(theme.primary) : theme.textSecondary }}>{side ? "Back" : "Front"}</Text>
 						</Pressable>
 					);
 				})}

@@ -1,4 +1,5 @@
 // Budget Manager - Create and manage budgets with progress tracking
+import { SheetModal as Modal, SheetScroll, useSheetStyles } from "@/src/components/bloom/sheet";
 import { useIsBloom } from "@/src/context/gameStore";
 import { Doors, useOpenStyles } from "@/src/components/bloom/open";
 import { Alert } from "@/src/components/CustomAlert";
@@ -33,7 +34,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import React, { useMemo, useState } from "react";
 import {
-	Modal,
 	Platform,
 	ScrollView,
 	StyleSheet,
@@ -95,11 +95,30 @@ export default function BudgetManager({
 		transactions,
 	} = useFinanceStore();
 
-	const styles = useOpenStyles(createStyles(theme), theme, {
-		open: ["overviewCard", "savingsSummary", "billsSummary", "debtSummary", "monthDropdown"],
-		row: ["budgetItem", "savingsItem", "billItem", "debtItem"],
-		hide: ["billStatusIndicator", "billGradientOverlay"],
-	});
+	const styles = useSheetStyles(
+		useOpenStyles(createStyles(theme), theme, {
+			open: ["overviewCard", "savingsSummary", "billsSummary", "debtSummary", "monthDropdown"],
+			row: ["budgetItem", "savingsItem", "billItem", "debtItem"],
+			hide: ["billStatusIndicator", "billGradientOverlay"],
+		}),
+		theme,
+		{
+			card: ["monthPickerCard"],
+			title: ["modalTitle", "monthPickerTitle"],
+			label: ["inputLabel", "sectionLabel", "paymentHistoryTitle"],
+			fieldRow: ["datePickerButton"],
+			chip: ["priorityChip", "debtTypeOption", "categoryOption", "accountOption"],
+			chipText: ["debtTypeOptionText", "categoryOptionText", "accountOptionText"],
+			open: ["goalPlanCard", "paymentHistory"],
+			number: ["savingsDetailAmount"],
+		},
+		{
+			templateCard: { borderWidth: 0, borderRadius: 22, paddingHorizontal: 10, paddingVertical: 10, marginRight: 6, minWidth: 78, shadowOpacity: 0, elevation: 0 },
+			templateIconContainer: { shadowOpacity: 0, elevation: 0 },
+			templateCardText: { fontSize: 13, fontWeight: "600", letterSpacing: 0 },
+			addSmallButton: { borderRadius: 22, minHeight: 44 },
+		},
+	);
 	const financeCategories = useFinanceCategories();
 
 	const [tab, setActiveTab] = useState<BudgetTab>("budgets");
@@ -1862,6 +1881,7 @@ export default function BudgetManager({
 								<Ionicons name="close" size={24} color={theme.text} />
 							</TouchableOpacity>
 						</View>
+						<SheetScroll>
 
 						<Text style={styles.inputLabel}>Category</Text>
 						{renderCategoryPicker(
@@ -1888,6 +1908,7 @@ export default function BudgetManager({
 								{editingBudgetId ? "Save Changes" : "Set Budget"}
 							</Text>
 						</TouchableOpacity>
+						</SheetScroll>
 					</View>
 				</View>
 			</Modal>
@@ -1909,6 +1930,7 @@ export default function BudgetManager({
 								<Ionicons name="close" size={24} color={theme.text} />
 							</TouchableOpacity>
 						</View>
+						<SheetScroll>
 
 						<Text style={styles.inputLabel}>Goal Name</Text>
 						<TextInput
@@ -2027,6 +2049,7 @@ export default function BudgetManager({
 								{editingGoalId ? "Save Changes" : "Create Goal"}
 							</Text>
 						</TouchableOpacity>
+						</SheetScroll>
 					</View>
 				</View>
 			</Modal>
@@ -2048,7 +2071,7 @@ export default function BudgetManager({
 						</View>
 
 						<View style={styles.templateSection}>
-							<Text style={styles.sectionLabel}>💳 Quick Templates</Text>
+							<Text style={styles.sectionLabel}>{bloom ? "Quick picks" : "💳 Quick Templates"}</Text>
 							<ScrollView
 								horizontal
 								showsHorizontalScrollIndicator={false}
@@ -2067,7 +2090,7 @@ export default function BudgetManager({
 												{
 													backgroundColor: isSelected
 														? template.color + "20"
-														: theme.surface,
+														: bloom ? "transparent" : theme.surface,
 													borderColor: isSelected
 														? template.color
 														: theme.border,
@@ -2205,6 +2228,7 @@ export default function BudgetManager({
 								<Ionicons name="close" size={24} color={theme.text} />
 							</TouchableOpacity>
 						</View>
+						<SheetScroll>
 
 						<Text style={styles.inputLabel}>Debt Type</Text>
 						<View style={styles.debtTypeSelector}>
@@ -2325,6 +2349,7 @@ export default function BudgetManager({
 						>
 							<Text style={styles.submitButtonText}>Add Debt</Text>
 						</TouchableOpacity>
+						</SheetScroll>
 					</View>
 				</View>
 			</Modal>
@@ -2344,6 +2369,7 @@ export default function BudgetManager({
 								<Ionicons name="close" size={24} color={theme.text} />
 							</TouchableOpacity>
 						</View>
+						<SheetScroll>
 
 						{showContribute && (
 							<>
@@ -2385,6 +2411,7 @@ export default function BudgetManager({
 								</TouchableOpacity>
 							</>
 						)}
+						</SheetScroll>
 					</View>
 				</View>
 			</Modal>
@@ -2404,6 +2431,7 @@ export default function BudgetManager({
 								<Ionicons name="close" size={24} color={theme.text} />
 							</TouchableOpacity>
 						</View>
+						<SheetScroll>
 
 						{showSavingsDetails && (
 							<>
@@ -2716,6 +2744,7 @@ export default function BudgetManager({
 								</TouchableOpacity>
 							</>
 						)}
+						</SheetScroll>
 					</View>
 				</View>
 			</Modal>
@@ -2741,6 +2770,7 @@ export default function BudgetManager({
 								<Ionicons name="close" size={24} color={theme.text} />
 							</TouchableOpacity>
 						</View>
+						<SheetScroll>
 
 						{showPayDebt && (
 							<>
@@ -2873,6 +2903,7 @@ export default function BudgetManager({
 								</TouchableOpacity>
 							</>
 						)}
+						</SheetScroll>
 					</View>
 				</View>
 			</Modal>
@@ -2892,6 +2923,7 @@ export default function BudgetManager({
 								<Ionicons name="close" size={24} color={theme.text} />
 							</TouchableOpacity>
 						</View>
+						<SheetScroll>
 
 						{showWithdraw && (
 							<>
@@ -2928,6 +2960,7 @@ export default function BudgetManager({
 								</TouchableOpacity>
 							</>
 						)}
+						</SheetScroll>
 					</View>
 				</View>
 			</Modal>
@@ -2951,7 +2984,7 @@ export default function BudgetManager({
 						{showEditBill && (
 							<>
 								<View style={styles.templateSection}>
-									<Text style={styles.sectionLabel}>💳 Quick Templates</Text>
+									<Text style={styles.sectionLabel}>{bloom ? "Quick picks" : "💳 Quick Templates"}</Text>
 									<ScrollView
 										horizontal
 										showsHorizontalScrollIndicator={false}
@@ -2970,7 +3003,7 @@ export default function BudgetManager({
 														{
 															backgroundColor: isSelected
 																? template.color + "20"
-																: theme.surface,
+																: bloom ? "transparent" : theme.surface,
 															borderColor: isSelected
 																? template.color
 																: theme.border,
@@ -3116,6 +3149,7 @@ export default function BudgetManager({
 								<Ionicons name="close" size={24} color={theme.text} />
 							</TouchableOpacity>
 						</View>
+						<SheetScroll>
 
 						{showPayBill && (
 							<>
@@ -3140,6 +3174,7 @@ export default function BudgetManager({
 								</TouchableOpacity>
 							</>
 						)}
+						</SheetScroll>
 					</View>
 				</View>
 			</Modal>

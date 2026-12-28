@@ -1,13 +1,17 @@
 // Short-lived Bloom UI state shared between the bottom bar and the screens.
+import type { HabitPreset } from "@/src/data/habitPresets";
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
 
 /** Something picked from the lotus button that a screen has to open. */
-export type Intent = "habit" | "workout" | null;
+export type Intent = "habit" | "workout" | "meal" | "water" | null;
 
 interface BloomUiState {
 	intent: Intent;
 	setIntent: (intent: Intent) => void;
+	/** A habit suggested somewhere else, to open in the habit form. */
+	seed: { preset: HabitPreset; color: string } | null;
+	setSeed: (seed: BloomUiState["seed"]) => void;
 	/** The money form, opened over any screen. */
 	money: "expense" | "income" | null;
 	setMoney: (money: "expense" | "income" | null) => void;
@@ -19,6 +23,8 @@ interface BloomUiState {
 export const useBloomUi = create<BloomUiState>((set) => ({
 	intent: null,
 	setIntent: (intent) => set({ intent }),
+	seed: null,
+	setSeed: (seed) => set({ seed }),
 	money: null,
 	setMoney: (money) => set({ money }),
 	home: { path: "", n: 0 },

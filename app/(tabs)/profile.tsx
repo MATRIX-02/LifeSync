@@ -6,7 +6,6 @@ import { BloomYou } from "@/src/components/bloom/BloomYou";
 import { BodyModel } from "@/src/components/bloom/body/BodyModel";
 import { HeaderLink, PageHeader } from "@/src/components/bloom/world/World";
 import { useGoHome } from "@/src/context/bloomUiStore";
-import { useIsFocused } from "@react-navigation/native";
 import { useAuthStore } from "@/src/context/authStore";
 import { useIsBloom } from "@/src/context/gameStore";
 import { useHabitStore } from "@/src/context/habitStoreDB";
@@ -25,8 +24,9 @@ import {
 } from "@/src/types/workout";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as ImagePicker from "expo-image-picker";
+import { useFocusEffect } from "@react-navigation/native"; // not expo-router's: that one re-renders on every page change
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
 	BackHandler,
 	ActionSheetIOS,
@@ -45,9 +45,36 @@ import { createStyles } from "@/src/styles/profileScreen.styles";
 
 const { width } = Dimensions.get("window");
 
-export default function ProfileScreen() {
+// Kept as it is while the pages around it change (memo), or arriving here draws it all again.
+export default memo(ProfileScreen);
+
+/** Goes back to the module it was opened from. Apart from the screen: it re-renders on every page change. */
+function BackFrom({ style, color }: { style: any; color: string }) {
 	const router = useRouter();
 	const params = useLocalSearchParams<{ from?: string }>();
+	return (
+		<TouchableOpacity
+			style={style}
+			onPress={() => {
+				if (params.from === "workout") {
+					router.replace("/(tabs)/workout" as any);
+				} else if (params.from === "finance") {
+					router.replace("/(tabs)/finance" as any);
+				} else if (params.from === "habits") {
+					router.replace("/(tabs)/" as any);
+				} else {
+					// Default: go back or to habits
+					router.back();
+				}
+			}}
+		>
+			<Ionicons name="arrow-back" size={24} color={color} />
+		</TouchableOpacity>
+	);
+}
+
+function ProfileScreen() {
+	const router = useRouter();
 	const { isDark } = useTheme();
 	const theme = useColors();
 	const {
@@ -58,22 +85,23 @@ export default function ProfileScreen() {
 		user,
 	} = useAuthStore();
 	const bloom = useIsBloom();
-	const focused = useIsFocused();
 	/** Bloom: which page is open on top of "You". */
 	const [detail, setDetail] = useState<"profile" | "fitness" | null>(null);
 	useGoHome("/profile", () => {
 		setDetail(null);
 		setIsEditing(false);
 	});
-	useEffect(() => {
-		if (!bloom || !detail || !focused) return;
-		const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-			setDetail(null);
-			setIsEditing(false);
-			return true;
-		});
-		return () => sub.remove();
-	}, [bloom, detail, focused]);
+	useFocusEffect(
+		useCallback(() => {
+			if (!bloom || !detail) return;
+			const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+				setDetail(null);
+				setIsEditing(false);
+				return true;
+			});
+			return () => sub.remove();
+		}, [bloom, detail]),
+	);
 	const {
 		getActiveHabits,
 		getOverallStats,
@@ -621,23 +649,7 @@ export default function ProfileScreen() {
 			<>
 			{/* Header */}
 			<View style={styles.header}>
-				<TouchableOpacity
-					style={styles.backButton}
-					onPress={() => {
-						if (params.from === "workout") {
-							router.replace("/(tabs)/workout" as any);
-						} else if (params.from === "finance") {
-							router.replace("/(tabs)/finance" as any);
-						} else if (params.from === "habits") {
-							router.replace("/(tabs)/" as any);
-						} else {
-							// Default: go back or to habits
-							router.back();
-						}
-					}}
-				>
-					<Ionicons name="arrow-back" size={24} color={theme.text} />
-				</TouchableOpacity>
+				<BackFrom style={styles.backButton} color={theme.text} />
 				<Text style={styles.headerTitle}>Profile</Text>
 				<TouchableOpacity
 					style={styles.editButton}

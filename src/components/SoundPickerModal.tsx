@@ -1,18 +1,16 @@
 // Bottom sheet for choosing a reminder/alarm tone. Tapping a row previews it.
+import { useIsBloom } from "@/src/context/gameStore";
+import { SheetModal as Modal, useSheetStyles } from "@/src/components/bloom/sheet";
 import {
 	soundsFor,
 	SoundKind,
 	SYSTEM_SOUND_ID,
-	previewDurationMs,
 } from "@/src/constants/notificationSounds";
 import { Theme, useColors } from "@/src/context/themeContext";
-import { NotificationService } from "@/src/services/notificationService";
+import { useTonePreview } from "@/src/hooks/useTonePreview";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Audio } from "expo-av";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo } from "react";
 import {
-	Modal,
-	Platform,
 	ScrollView,
 	StyleSheet,
 	Text,
@@ -46,66 +44,28 @@ export const SoundPickerModal: React.FC<SoundPickerModalProps> = ({
 	accent,
 }) => {
 	const theme = useColors();
-	const styles = useMemo(() => createStyles(theme), [theme]);
+	const plain = useMemo(() => createStyles(theme), [theme]);
+	const styles = useSheetStyles(plain, theme, { overlay: ["overlay"], sheet: ["sheet"], header: ["header"], title: ["title"], open: ["row"] }, {
+		row: { paddingVertical: 8, marginBottom: 0 },
+		rowIcon: { borderRadius: 20 },
+		rowLabel: { fontSize: 16 },
+		rowHint: { fontSize: 14 },
+		subtitle: { fontSize: 15 },
+		group: { fontSize: 16, letterSpacing: 0, color: theme.text, marginTop: 18 },
+	});
+	const bloom = useIsBloom();
 	const color = accent || theme.primary;
-	const [playing, setPlaying] = useState<string | null>(null);
-	const soundRef = useRef<Audio.Sound | null>(null);
+	const { playing, play, stop } = useTonePreview();
 
-	const stop = async () => {
-		const current = soundRef.current;
-		soundRef.current = null;
-		setPlaying(null);
-		if (current) {
-			try {
-				await current.stopAsync();
-				await current.unloadAsync();
-			} catch {
-				// Already unloaded.
-			}
-		}
-	};
-
-	// Never leave a preview playing behind a closed sheet.
+	// Never leave a tone playing behind a closed sheet.
 	useEffect(() => {
 		if (!visible) stop();
-		return () => {
-			stop();
-		};
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [visible]);
+	}, [visible, stop]);
 
-	const preview = async (id: string, asset: number) => {
-		await stop();
-		try {
-			await Audio.setAudioModeAsync({ playsInSilentModeIOS: true });
-			const { sound } = await Audio.Sound.createAsync(asset, {
-				shouldPlay: true,
-			});
-			soundRef.current = sound;
-			setPlaying(id);
-			sound.setOnPlaybackStatusUpdate((status) => {
-				if (status.isLoaded && status.didJustFinish) stop();
-			});
-		} catch (error) {
-			console.warn("Sound preview failed:", error);
-		}
-	};
-
-	const choose = (id: string, asset?: number) => {
+	const choose = (id: string) => {
 		onSelect(id);
-		if (id === USE_DEFAULT_SOUND) return void stop();
-		if (Platform.OS === "android") {
-			// Through a real notification, at notification volume - media
-			// volume is often muted, which made previews silent.
-			void stop();
-			setPlaying(id);
-			void NotificationService.previewTone(id, kind).finally(() =>
-				setTimeout(() => setPlaying((p) => (p === id ? null : p)), previewDurationMs(id)),
-			);
-			return;
-		}
-		if (asset !== undefined) preview(id, asset);
-		else stop();
+		if (id === USE_DEFAULT_SOUND) stop();
+		else void play(id, kind);
 	};
 
 	const Row = ({
@@ -113,19 +73,17 @@ export const SoundPickerModal: React.FC<SoundPickerModalProps> = ({
 		label,
 		hint,
 		icon,
-		asset,
 	}: {
 		id: string;
 		label: string;
 		hint?: string;
 		icon: string;
-		asset?: number;
 	}) => {
 		const selected = value === id;
 		return (
 			<TouchableOpacity
 				style={[styles.row, selected && { borderColor: color }]}
-				onPress={() => choose(id, asset)}
+				onPress={() => choose(id)}
 			>
 				<View style={[styles.rowIcon, { backgroundColor: color + "20" }]}>
 					<Ionicons
@@ -143,7 +101,7 @@ export const SoundPickerModal: React.FC<SoundPickerModalProps> = ({
 		);
 	};
 
-	const tones = soundsFor(kind);
+	const tones = soundsFor(kind, bloom, value);
 	const firstOther = tones.findIndex((t) => t.kind !== kind);
 
 	return (
@@ -182,19 +140,18 @@ export const SoundPickerModal: React.FC<SoundPickerModalProps> = ({
 							<React.Fragment key={tone.id}>
 								{i === 0 && (
 									<Text style={styles.group}>
-										{kind === "alarm" ? "ALARM TONES" : "REMINDER TONES"}
+										{kind === "alarm" ? (bloom ? "Alarm tones" : "ALARM TONES") : bloom ? "Reminder tones" : "REMINDER TONES"}
 									</Text>
 								)}
 								{i === firstOther && (
 									<Text style={styles.group}>
-										{kind === "alarm" ? "SHORT TONES" : "ALARM TONES"}
+										{kind === "alarm" ? (bloom ? "Short tones" : "SHORT TONES") : bloom ? "Alarm tones" : "ALARM TONES"}
 									</Text>
 								)}
 								<Row
 									id={tone.id}
 									label={tone.label}
 									icon="musical-note"
-									asset={tone.asset}
 								/>
 							</React.Fragment>
 						))}

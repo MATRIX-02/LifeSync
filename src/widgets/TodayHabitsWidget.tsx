@@ -14,6 +14,9 @@ export interface WidgetHabit {
 	color: string;
 	done: number;
 	target: number;
+	/** Reminder time (HH:MM) and painting, for the Today card. */
+	at?: string;
+	art?: string;
 }
 
 export function TodayHabitsWidget({

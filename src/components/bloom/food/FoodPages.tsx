@@ -8,7 +8,7 @@ import { useNutritionStore } from "@/src/context/nutritionStoreDB";
 import { useColors } from "@/src/context/themeContext";
 import { getPrebioticFoods, getProbioticFoods } from "@/src/data/mealDatabase";
 import type { FastingType } from "@/src/types/nutrition";
-import { mix, readableOn } from "@/src/utils/color";
+import { labelOn, mix } from "@/src/utils/color";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { ReactNode, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -32,7 +32,7 @@ function Page({ children }: { children: ReactNode }) {
 
 function Main({ label, icon, onPress, quiet }: { label: string; icon: string; onPress: () => void; quiet?: boolean }) {
 	const theme = useColors();
-	const ink = quiet ? theme.text : readableOn(theme.primary);
+	const ink = quiet ? theme.text : labelOn(theme.primary);
 	return (
 		<PressableScale onPress={onPress} pressedScale={0.97} accessibilityRole="button" style={[styles.main, { backgroundColor: quiet ? theme.surfaceLight : theme.primary }]}>
 			<Ionicons name={icon as any} size={20} color={ink} />

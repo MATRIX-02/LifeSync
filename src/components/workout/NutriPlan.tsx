@@ -1,6 +1,7 @@
 // NutriPlan - Comprehensive Meal & Nutrition Tracker
 // Features: Meal logging, Food search, Gut health, Hydration, Fasting, Insights
 
+import { SheetModal as Modal, SheetScroll, useSheetStyles } from "@/src/components/bloom/sheet";
 import { useIsBloom } from "@/src/context/gameStore";
 import { useOpenStyles } from "@/src/components/bloom/open";
 import { BloomFood } from "@/src/components/bloom/food/BloomFood";
@@ -34,7 +35,6 @@ import {
 	Dimensions,
 	useWindowDimensions,
 	FlatList,
-	Modal,
 	ScrollView,
 	StatusBar,
 	StyleSheet,
@@ -53,6 +53,7 @@ import {
 	FASTING_PRESETS,
 	GUT_SYMPTOMS,
 } from "./nutriplan/constants";
+import { useBloomUi } from "@/src/context/bloomUiStore";
 import type { FoodWithQuantity, SubTab } from "./nutriplan/types";
 
 const { width } = Dimensions.get("window");
@@ -124,6 +125,15 @@ export default function NutriPlan({ theme, part, onPart, nav }: NutriPlanProps) 
 	// State
 	const [subTab, setActiveSubTab] = useState<SubTab>("hydration");
 	const activeSubTab = bloom ? (part ?? "hydration") : subTab;
+	// Picked "Meal" from the lotus button.
+	const intent = useBloomUi((s) => s.intent);
+	useEffect(() => {
+		if (!bloom || intent !== "meal") return;
+		const hour = new Date().getHours();
+		setSelectedMealType(hour < 11 ? "breakfast" : hour < 16 ? "lunch" : hour < 18 ? "snack" : "dinner");
+		setShowAddMealModal(true);
+		useBloomUi.getState().setIntent(null);
+	}, [bloom, intent]);
 	const [showAddMealModal, setShowAddMealModal] = useState(false);
 	const [showFoodSearchModal, setShowFoodSearchModal] = useState(false);
 	const [showGutLogModal, setShowGutLogModal] = useState(false);
@@ -776,7 +786,21 @@ export default function NutriPlan({ theme, part, onPart, nav }: NutriPlanProps) 
 			alignItems: "center",
 		},
 	});
-	const styles = useOpenStyles(boxed, theme, { open: ["card", "fastingCard", "goalCard"], row: ["insightCard"] });
+	const styles = useSheetStyles(useOpenStyles(boxed, theme, { open: ["card", "fastingCard"], row: ["insightCard"] }), theme, {
+		label: ["inputLabelText"],
+		field: ["input", "searchInput"],
+		row: ["foodItem", "goalCard"],
+		chip: ["symptomChip"],
+		chipText: ["symptomChipText"],
+		button: ["modalButton", "addButton"],
+		buttonText: ["addButtonText"],
+	}, {
+		// The parts inside bring their own 16 at the sides.
+		modalContent: { paddingHorizontal: 6 },
+		modalHeader: { paddingVertical: 0, marginBottom: 0 },
+		goalCard: { borderRadius: 20, paddingHorizontal: 14, borderBottomWidth: 0, marginBottom: 4 },
+		ratingButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: theme.surfaceLight },
+	});
 
 	// ============================================
 	// HANDLERS
@@ -1600,6 +1624,23 @@ export default function NutriPlan({ theme, part, onPart, nav }: NutriPlanProps) 
 							{([1, 2, 3, 4, 5, 6, 7] as BristolStoolType[]).map((type) => {
 								const info = BRISTOL_SCALE_INFO[type];
 								const isSelected = selectedStoolType === type;
+								if (bloom) {
+									const tone = info.health === "good" ? theme.success : info.health === "concerning" ? theme.warning : theme.error;
+									return (
+										<TouchableOpacity
+											key={type}
+											onPress={() => setSelectedStoolType(type)}
+											accessibilityRole="radio"
+											accessibilityState={{ checked: isSelected }}
+											style={{ width: "100%", minHeight: 48, flexDirection: "row", alignItems: "center", gap: 14, borderRadius: 16, paddingHorizontal: 12, marginHorizontal: -12, backgroundColor: isSelected ? theme.surfaceLight : "transparent" }}
+										>
+											<View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: tone }} />
+											<Text style={{ flex: 1, fontSize: 16, fontWeight: isSelected ? "700" : "500", color: theme.text }}>{info.description}</Text>
+											<Text style={{ fontSize: 14, color: theme.textSecondary }}>Type {type}</Text>
+											<Ionicons name="checkmark-circle" size={22} color={theme.primary} style={{ opacity: isSelected ? 1 : 0 }} />
+										</TouchableOpacity>
+									);
+								}
 								return (
 									<TouchableOpacity
 										key={type}
@@ -1713,9 +1754,11 @@ export default function NutriPlan({ theme, part, onPart, nav }: NutriPlanProps) 
 											{
 												backgroundColor: isSelected
 													? theme.primary + "20"
+													: bloom
+													? theme.surfaceLight
 													: theme.surface,
 												borderWidth: 1.5,
-												borderColor: isSelected ? theme.primary : theme.border,
+												borderColor: isSelected ? theme.primary : bloom ? "transparent" : theme.border,
 											},
 										]}
 										onPress={() => {
@@ -2084,17 +2127,17 @@ export default function NutriPlan({ theme, part, onPart, nav }: NutriPlanProps) 
 							{[
 								{
 									id: "weight_loss",
-									label: "💪 Lose Weight",
+									label: bloom ? "Lose Weight" : "💪 Lose Weight",
 									desc: "Calorie deficit for fat loss",
 								},
 								{
 									id: "maintenance",
-									label: "⚖️ Maintenance",
+									label: bloom ? "Maintenance" : "⚖️ Maintenance",
 									desc: "Maintain current weight",
 								},
 								{
 									id: "muscle_gain",
-									label: "🏋️ Gain Muscle",
+									label: bloom ? "Gain Muscle" : "🏋️ Gain Muscle",
 									desc: "Calorie surplus for muscle growth",
 								},
 							].map((goal) => {
@@ -2212,7 +2255,7 @@ export default function NutriPlan({ theme, part, onPart, nav }: NutriPlanProps) 
 								<TouchableOpacity
 									style={[
 										styles.modalButton,
-										{ backgroundColor: theme.surface, flex: 1 },
+										{ backgroundColor: bloom ? "transparent" : theme.surface, flex: 1 },
 									]}
 									onPress={() => {
 										setShowGoalSetupModal(false);
@@ -2293,10 +2336,10 @@ export default function NutriPlan({ theme, part, onPart, nav }: NutriPlanProps) 
 										style={{
 											flex: 1,
 											minWidth: "45%",
-											backgroundColor: theme.primary + "15",
+											backgroundColor: bloom ? theme.surfaceLight : theme.primary + "15",
 											paddingVertical: 14,
 											paddingHorizontal: 16,
-											borderRadius: 12,
+											borderRadius: bloom ? 22 : 12,
 											alignItems: "center",
 											borderWidth: 2,
 											borderColor:
@@ -2347,7 +2390,7 @@ export default function NutriPlan({ theme, part, onPart, nav }: NutriPlanProps) 
 									marginBottom: 20,
 								}}
 							>
-								💡 Typical range: 1500ml - 4000ml per day
+								{bloom ? "" : "💡 "}Typical range: 1500ml - 4000ml per day
 							</Text>
 
 							{/* Action Buttons */}
@@ -2355,12 +2398,12 @@ export default function NutriPlan({ theme, part, onPart, nav }: NutriPlanProps) 
 								<TouchableOpacity
 									style={{
 										flex: 1,
-										paddingVertical: 14,
+										paddingVertical: bloom ? 17 : 14,
 										paddingHorizontal: 16,
-										backgroundColor: theme.surface,
-										borderRadius: 12,
+										backgroundColor: bloom ? "transparent" : theme.surface,
+										borderRadius: bloom ? 28 : 12,
 										alignItems: "center",
-										borderWidth: 1,
+										borderWidth: bloom ? 0 : 1,
 										borderColor: theme.border,
 									}}
 									onPress={() => {
@@ -2375,10 +2418,10 @@ export default function NutriPlan({ theme, part, onPart, nav }: NutriPlanProps) 
 								<TouchableOpacity
 									style={{
 										flex: 1,
-										paddingVertical: 14,
+										paddingVertical: bloom ? 17 : 14,
 										paddingHorizontal: 16,
 										backgroundColor: theme.primary,
-										borderRadius: 12,
+										borderRadius: bloom ? 28 : 12,
 										alignItems: "center",
 									}}
 									onPress={handleSetWaterGoal}
@@ -2507,9 +2550,9 @@ export default function NutriPlan({ theme, part, onPart, nav }: NutriPlanProps) 
 									style={[
 										styles.modalButton,
 										{
-											backgroundColor: theme.surface,
+											backgroundColor: bloom ? "transparent" : theme.surface,
 											flex: 1,
-											borderWidth: 1,
+											borderWidth: bloom ? 0 : 1,
 											borderColor: theme.border,
 										},
 									]}
@@ -2548,17 +2591,18 @@ export default function NutriPlan({ theme, part, onPart, nav }: NutriPlanProps) 
 			<Modal
 				visible={showCustomWaterModal}
 				transparent
-				animationType="fade"
+				animationType={bloom ? "slide" : "fade"}
 				onRequestClose={() => setShowCustomWaterModal(false)}
 			>
 				<View style={styles.modalOverlay}>
-					<View style={[styles.modalContent, { maxHeight: 300 }]}>
+					<View style={[styles.modalContent, { maxHeight: bloom ? 400 : 300 }]}>
 						<View style={styles.modalHeader}>
-							<Text style={styles.modalTitle}>💧 Custom Amount</Text>
+							<Text style={styles.modalTitle}>{bloom ? "How much water?" : "💧 Custom Amount"}</Text>
 							<TouchableOpacity onPress={() => setShowCustomWaterModal(false)}>
 								<Ionicons name="close" size={24} color={theme.text} />
 							</TouchableOpacity>
 						</View>
+						<SheetScroll>
 						<View style={styles.modalBody}>
 							<Text
 								style={{
@@ -2582,11 +2626,11 @@ export default function NutriPlan({ theme, part, onPart, nav }: NutriPlanProps) 
 								<TouchableOpacity
 									style={{
 										flex: 1,
-										paddingVertical: 14,
-										backgroundColor: theme.surface,
-										borderRadius: 12,
+										paddingVertical: bloom ? 17 : 14,
+										backgroundColor: bloom ? "transparent" : theme.surface,
+										borderRadius: bloom ? 28 : 12,
 										alignItems: "center",
-										borderWidth: 1,
+										borderWidth: bloom ? 0 : 1,
 										borderColor: theme.border,
 									}}
 									onPress={() => setShowCustomWaterModal(false)}
@@ -2598,9 +2642,9 @@ export default function NutriPlan({ theme, part, onPart, nav }: NutriPlanProps) 
 								<TouchableOpacity
 									style={{
 										flex: 1,
-										paddingVertical: 14,
+										paddingVertical: bloom ? 17 : 14,
 										backgroundColor: theme.primary,
-										borderRadius: 12,
+										borderRadius: bloom ? 28 : 12,
 										alignItems: "center",
 									}}
 									onPress={() => {
@@ -2623,6 +2667,7 @@ export default function NutriPlan({ theme, part, onPart, nav }: NutriPlanProps) 
 								</TouchableOpacity>
 							</View>
 						</View>
+						</SheetScroll>
 					</View>
 				</View>
 			</Modal>

@@ -12,12 +12,12 @@ import { useModuleStore } from "@/src/context/moduleContext";
 import { Theme, useColors, useTheme } from "@/src/context/themeContext";
 import { useTabPersistence } from "@/src/hooks/useNavigationPersistence";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useFocusEffect } from "@react-navigation/native"; // not expo-router's: that one re-renders on every page change
 import { useRouter } from "expo-router";
 import { useModuleRedirect } from "@/src/hooks/useModuleRedirect";
-import { useIsFocused } from "@react-navigation/native";
 import { PageHeader, Sections } from "@/src/components/bloom/world/World";
 import { useGoHome } from "@/src/context/bloomUiStore";
-import React, { useEffect, useState } from "react";
+import React, { memo, useCallback, useEffect, useState } from "react";
 import {
 	BackHandler,
 	Animated,
@@ -54,13 +54,15 @@ type FinanceTab =
 	| "analytics"
 	| "insights";
 
-export default function FinanceScreen() {
+// Kept as it is while the pages around it change (memo), or arriving here draws it all again.
+export default memo(FinanceScreen);
+
+function FinanceScreen() {
 	const router = useRouter();
 	const { isDark, toggleTheme } = useTheme();
 	const theme = useColors();
 	const { profile: authProfile, user } = useAuthStore();
 	const bloom = useIsBloom();
-	const focused = useIsFocused();
 	const {
 		currency,
 		accounts,
@@ -106,15 +108,17 @@ export default function FinanceScreen() {
 	}, [drawerOpen]);
 
 	// Back from a page inside Money Hub goes up one level before leaving.
-	useEffect(() => {
-		if (!bloom || activeTab === "dashboard" || !focused) return;
-		const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-			if (activeTab === "budgets" && planPart !== "budgets") setPlanPart("budgets");
-			else setActiveTab("dashboard");
-			return true;
-		});
-		return () => sub.remove();
-	}, [bloom, activeTab, planPart, focused]);
+	useFocusEffect(
+		useCallback(() => {
+			if (!bloom || activeTab === "dashboard") return;
+			const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+				if (activeTab === "budgets" && planPart !== "budgets") setPlanPart("budgets");
+				else setActiveTab("dashboard");
+				return true;
+			});
+			return () => sub.remove();
+		}, [bloom, activeTab, planPart]),
+	);
 
 	// Show nothing while store is hydrating or tab state is loading
 	if (!_hasHydrated || !tabLoaded) {

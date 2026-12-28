@@ -1,4 +1,5 @@
 // Finance Dashboard - Main overview with quick actions
+import { SheetModal as Modal, useSheetStyles } from "@/src/components/bloom/sheet";
 import { Alert } from "@/src/components/CustomAlert";
 import AccountDigitsField from "@/src/components/finance/AccountDigitsField";
 import {
@@ -24,7 +25,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useMemo, useState } from "react";
 import {
 	Dimensions,
-	Modal,
 	Platform,
 	RefreshControl,
 	ScrollView,
@@ -77,8 +77,13 @@ export default function FinanceDashboard({
 		initialize,
 	} = useFinanceStore();
 
-	const styles = createStyles(theme);
+	const styles = useSheetStyles(createStyles(theme), theme, { chip: ["typeOption"], chipText: ["typeOptionText"] }, { typeOptionText: { textTransform: "none" } });
 	const bloom = useIsBloom();
+	// Written with its capital: Android measures the word before `capitalize` and cuts the end off.
+	const typeName = (type: string) => {
+		const name = type.replace("_", " ");
+		return bloom ? name[0].toUpperCase() + name.slice(1) : name;
+	};
 	const categories = useFinanceCategories();
 	const { refreshing, onRefresh } = useModuleRefresh("finance");
 
@@ -260,7 +265,7 @@ export default function FinanceDashboard({
 	const sheets = (
 		<>
 			{/* Add Account Modal */}
-			<Modal visible={showAddAccount} animationType="slide" transparent>
+			<Modal visible={showAddAccount} animationType="slide" transparent onRequestClose={() => setShowAddAccount(false)}>
 				<View style={styles.modalOverlay}>
 					<View style={styles.modalContent}>
 						<View style={styles.modalHeader}>
@@ -313,7 +318,7 @@ export default function FinanceDashboard({
 													accountType === type && styles.typeOptionTextActive,
 												]}
 											>
-												{type.replace("_", " ")}
+												{typeName(type)}
 											</Text>
 										</TouchableOpacity>
 									))}
@@ -390,7 +395,7 @@ export default function FinanceDashboard({
 
 			{/* Edit Account Modal */}
 			{editingAccount && (
-				<Modal visible animationType="slide" transparent>
+				<Modal visible animationType="slide" transparent onRequestClose={() => setEditingAccount(null)}>
 					<View style={styles.modalOverlay}>
 						<View style={styles.modalContent}>
 							<View style={styles.modalHeader}>
@@ -453,7 +458,7 @@ export default function FinanceDashboard({
 															styles.typeOptionTextActive,
 													]}
 												>
-													{type.replace("_", " ")}
+													{typeName(type)}
 												</Text>
 											</TouchableOpacity>
 										))}
@@ -513,7 +518,7 @@ export default function FinanceDashboard({
 								<TouchableOpacity
 									style={[
 										styles.submitButton,
-										{ backgroundColor: theme.surface },
+										{ backgroundColor: bloom ? "transparent" : theme.surface },
 									]}
 									onPress={() => setEditingAccount(null)}
 								>

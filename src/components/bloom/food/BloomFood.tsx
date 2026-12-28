@@ -1,3 +1,4 @@
+import { labelOn } from "@/src/utils/color";
 import { Alert } from "@/src/components/CustomAlert";
 import { PressableScale } from "@/src/components/PressableScale";
 import type { SubTab } from "@/src/components/workout/nutriplan/types";
@@ -277,7 +278,7 @@ function Drop({ size, text, icon, label, color, onPress }: { size: number; text?
 				<Path d="M25 1C31 13 49 23 49 38A24 23.500 0 0 1 1 38C1 23 19 13 25 1Z" fill={color} />
 			</Svg>
 			<View style={{ height: size * 0.92, justifyContent: "center" }}>
-				{icon ? <Ionicons name={icon as any} size={24} color="#06202E" /> : <Text style={{ fontSize: 15, fontWeight: "800", color: "#06202E", fontVariant: ["tabular-nums"] }}>{text}</Text>}
+				{icon ? <Ionicons name={icon as any} size={24} color={labelOn(color)} /> : <Text style={{ fontSize: 15, fontWeight: "800", color: labelOn(color), fontVariant: ["tabular-nums"] }}>{text}</Text>}
 			</View>
 		</PressableScale>
 	);

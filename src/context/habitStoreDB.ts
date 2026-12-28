@@ -2,6 +2,7 @@
 import { create } from "zustand";
 import { supabase } from "../config/supabase";
 import { fetchAllRows } from "../services/fetchAllRows";
+import { placesFor } from "../data/habitPlaces";
 import { xpFromHabit } from "../services/game/xp";
 import { NotificationService } from "../services/notificationService";
 import {
@@ -486,7 +487,7 @@ export const useHabitStore = create<HabitStoreDB>()((set, get) => ({
 			// this habit earned so the user's level doesn't drop.
 			const deleted = get().getHabit(id);
 			if (deleted) {
-				useGameStore.getState().bankXp(userId, xpFromHabit(deleted, get().logs));
+				useGameStore.getState().bankXp(userId, `habit:${id}`, xpFromHabit(deleted, get().logs));
 			}
 
 			// Update local state
@@ -980,3 +981,13 @@ export const useHabitStore = create<HabitStoreDB>()((set, get) => ({
 
 NotificationService.isHabitDoneOn = (habitId, date) =>
 	useHabitStore.getState().isHabitCompletedOnDate(habitId, date);
+
+// Places go round so no two habits share one, so it takes the whole list to know
+// this one's. A habit being saved counts with the name it is about to have.
+NotificationService.placeOf = ({ id, name, icon }) => {
+	const habits = useHabitStore.getState().getActiveHabits();
+	const mine = habits.some((h) => h.id === id)
+		? habits.map((h) => (h.id === id ? { ...h, name, icon: icon ?? h.icon } : h))
+		: [...habits, { id, name, icon } as Habit];
+	return placesFor(mine).get(id);
+};

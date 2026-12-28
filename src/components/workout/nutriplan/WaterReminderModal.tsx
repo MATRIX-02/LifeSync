@@ -1,3 +1,4 @@
+import { SheetModal as Modal, useSheetStyles } from "@/src/components/bloom/sheet";
 import { Alert } from "@/src/components/CustomAlert";
 import { SoundPickerModal } from "@/src/components/SoundPickerModal";
 import { soundLabel } from "@/src/constants/notificationSounds";
@@ -15,7 +16,6 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import React, { useMemo, useState } from "react";
 import {
 	LayoutAnimation,
-	Modal,
 	Platform,
 	Pressable,
 	ScrollView,
@@ -91,7 +91,8 @@ interface Props {
 
 export function WaterReminderModal({ visible, onClose, config, onChange, goalMl }: Props) {
 	const theme = useColors();
-	const styles = useMemo(() => createStyles(theme), [theme]);
+	const plain = useMemo(() => createStyles(theme), [theme]);
+	const styles = useSheetStyles(plain, theme, { overlay: ["overlay"], sheet: ["sheet"], header: ["header"], title: ["title"], open: ["hero", "group"], chip: [], hide: ["handle"] }, { closeButton: { backgroundColor: "transparent" } });
 	const [open, setOpen] = useState<Section | null>(null);
 	const [editingTime, setEditingTime] = useState<"start" | "end" | null>(null);
 	const [showSoundPicker, setShowSoundPicker] = useState(false);

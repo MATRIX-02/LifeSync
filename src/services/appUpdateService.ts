@@ -21,6 +21,7 @@ import * as IntentLauncher from "expo-intent-launcher";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { Alert } from "@/src/components/CustomAlert";
+import { hideLive, showLive } from "./liveActivity";
 
 export const APP_UPDATE_CHANNEL = "app-updates";
 
@@ -68,8 +69,6 @@ const listeners = new Set<(d: UpdateDownload) => void>();
 let resumable: FileSystem.DownloadResumable | null = null;
 let cancelled = false;
 
-const PROGRESS_NOTIFICATION_ID = "app-update-progress";
-const PROGRESS_CHANNEL = "app-update-progress";
 
 function setDownload(next: UpdateDownload) {
 	download = next;
@@ -87,41 +86,15 @@ export function dismissUpdateDownload() {
 	if (download.state === "failed" || download.state === "installing") setDownload({ state: "idle" });
 }
 
-/**
- * A silent, ongoing notification mirroring the progress, so it's visible from
- * the notification shade too. Updated in 10% steps; Android re-posts in place
- * because the identifier stays the same.
- */
+/** The progress from outside the app too, in 10% steps: see liveActivity.ts. */
 async function showProgressNotification(version: string, percent: number | null) {
-	if (Platform.OS !== "android") return;
-	try {
-		await Notifications.setNotificationChannelAsync(PROGRESS_CHANNEL, {
-			name: "Update downloads",
-			importance: Notifications.AndroidImportance.LOW,
-			sound: null,
-			vibrationPattern: null,
-			enableVibrate: false,
-		});
-		if (percent === null) {
-			await Notifications.dismissNotificationAsync(PROGRESS_NOTIFICATION_ID);
-			return;
-		}
-		await Notifications.scheduleNotificationAsync({
-			identifier: PROGRESS_NOTIFICATION_ID,
-			content: {
-				title: `Downloading LifeSync ${version}`,
-				body: `${percent}% · open LifeSync to see progress`,
-				sticky: true,
-				autoDismiss: false,
-				sound: false,
-				data: { type: "app_update_progress" },
-			} as Notifications.NotificationContentInput,
-			// The channel must be on the trigger; content.channelId is ignored.
-			trigger: Platform.OS === "android" ? { channelId: PROGRESS_CHANNEL } : null,
-		});
-	} catch {
-		// Progress is still shown in the app.
-	}
+	if (percent === null) return hideLive("update");
+	return showLive("update", {
+		title: `Downloading LifeSync ${version}`,
+		text: "The installer opens when it's done.",
+		progress: percent,
+		chip: `${percent}%`,
+	});
 }
 
 let lastRequest: { version: string; apkUrl: string } | null = null;

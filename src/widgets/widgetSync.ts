@@ -12,6 +12,7 @@ import { supabaseDirect } from "../config/supabase";
 import { useFinanceCategoryStore } from "../context/financeCategoryStore";
 import { useFinanceStore } from "../context/financeStoreDB";
 import { useHabitStore } from "../context/habitStoreDB";
+import { placesFor } from "../data/habitPlaces";
 import type { Theme } from "../context/themeContext";
 import { useCalmStore } from "../context/calmStore";
 import { useGameStore, useIsBloom } from "../context/gameStore";
@@ -30,6 +31,8 @@ export interface HabitSnapshot {
 	date: string; // YYYY-MM-DD, local
 	signedIn: boolean;
 	habits: WidgetHabit[];
+	/** The next days by date: not every habit is due every day. */
+	ahead?: Record<string, WidgetHabit[]>;
 }
 
 export const todayKey = (d = new Date()) =>
@@ -50,23 +53,31 @@ export async function readHabitSnapshot(): Promise<HabitSnapshot> {
 	const snap = await readJson<HabitSnapshot>(HABITS_KEY);
 	if (!snap) return { date: todayKey(), signedIn: false, habits: [] };
 	if (snap.date === todayKey()) return snap;
-	return { ...snap, date: todayKey(), habits: snap.habits.map((h) => ({ ...h, done: 0 })) };
+	return { ...snap, date: todayKey(), habits: snap.ahead?.[todayKey()] ?? snap.habits.map((h) => ({ ...h, done: 0 })) };
 }
 
 export const writeHabitSnapshot = (snap: HabitSnapshot) => AsyncStorage.setItem(HABITS_KEY, JSON.stringify(snap));
 
 /** Today's due habits, from the loaded store. */
-function buildHabitSnapshot(): HabitSnapshot {
+export function buildHabitSnapshot(): HabitSnapshot {
 	const store = useHabitStore.getState();
-	const today = new Date();
-	const habits = store
-		.getActiveHabits()
-		.filter((h) => store.isHabitActiveOnDate(h.id, today))
-		.map((h) => {
-			const { done, target } = store.getProgressForDate(h.id, today);
-			return { id: h.id, name: h.name, color: h.color, done, target: Math.max(1, target) };
-		});
-	return { date: todayKey(), signedIn: !!store.userId, habits };
+	const active = store.getActiveHabits();
+	const places = placesFor(active);
+	const due = (day: Date) =>
+		active
+			.filter((h) => store.isHabitActiveOnDate(h.id, day))
+			.map((h) => {
+				const { done, target } = store.getProgressForDate(h.id, day);
+				const at = h.notificationEnabled ? h.notificationTime : undefined;
+				return { id: h.id, name: h.name, color: h.color, done, target: Math.max(1, target), at, art: `place:${places.get(h.id)}` };
+			});
+	const ahead: Record<string, WidgetHabit[]> = {};
+	for (const n of [1, 2]) {
+		const day = new Date();
+		day.setDate(day.getDate() + n);
+		ahead[todayKey(day)] = due(day);
+	}
+	return { date: todayKey(), signedIn: !!store.userId, habits: due(new Date()), ahead };
 }
 
 export const renderHabitWidget = (snap: HabitSnapshot, colors: WidgetColors, width: number) =>

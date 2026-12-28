@@ -1,4 +1,5 @@
-// Quiet minutes. Kept on this phone, per account, like quests and the character.
+// Quiet minutes, per account. Sittings are also saved to the account
+// (services/bloomSync.ts); the sound and the lengths are this phone's.
 import type { PracticeId, SoundId } from "@/src/data/calm";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";

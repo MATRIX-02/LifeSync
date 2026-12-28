@@ -1,9 +1,9 @@
+import { SheetModal as Modal } from "@/src/components/bloom/sheet";
 import { Theme } from "@/src/context/themeContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useState } from "react";
 import {
 	ActivityIndicator,
-	Modal,
 	StyleSheet,
 	Text,
 	TextInput,

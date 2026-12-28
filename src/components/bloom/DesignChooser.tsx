@@ -1,10 +1,11 @@
+import { clearOfNotch } from "@/src/components/SafeAreaFrame";
 import { PressableScale } from "@/src/components/PressableScale";
 import type { CharacterId } from "@/src/constants/characters";
 import { useAuthStore } from "@/src/context/authStore";
 import { AppDesign, useGameStore } from "@/src/context/gameStore";
 import { Theme, useColors } from "@/src/context/themeContext";
 import { useGameProgress, useGameReady } from "@/src/hooks/useGameProgress";
-import { readableOn } from "@/src/utils/color";
+import { labelOn } from "@/src/utils/color";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSegments } from "expo-router";
 import React, { useMemo, useState } from "react";
@@ -113,7 +114,7 @@ function Sheet({
 	const insets = useSafeAreaInsets();
 	return (
 		<Modal visible animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => onBack?.()}>
-			<View style={[s.screen, { paddingTop: Math.max(insets.top, 40) }]}>
+			<View style={[s.screen, { paddingTop: clearOfNotch(40) }]}>
 				<ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
 					{onBack && (
 						<TouchableOpacity style={s.back} onPress={onBack} accessibilityRole="button" accessibilityLabel="Back">
@@ -149,5 +150,5 @@ const createStyles = (theme: Theme) =>
 			justifyContent: "center",
 			backgroundColor: theme.primary,
 		},
-		buttonText: { fontSize: 17, fontWeight: "700", color: readableOn(theme.primary) },
+		buttonText: { fontSize: 17, fontWeight: "700", color: labelOn(theme.primary) },
 	});

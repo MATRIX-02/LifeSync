@@ -1,4 +1,5 @@
 // Insights Tab Component
+import { clearOfNotch } from "@/src/components/SafeAreaFrame";
 import { useIsBloom } from "@/src/context/gameStore";
 import { PremiumFeatureGate } from "@/src/components/PremiumFeatureGate";
 import { Theme } from "@/src/context/themeContext";
@@ -531,7 +532,7 @@ export const InsightsTab = ({
 							alignItems: "center",
 							gap: 12,
 							paddingHorizontal: 16,
-							paddingTop: 50,
+							paddingTop: clearOfNotch(50),
 							paddingBottom: 10,
 						}}
 					>

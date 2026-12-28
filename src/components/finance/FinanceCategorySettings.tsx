@@ -1,6 +1,9 @@
 // Finance category preferences: show/hide built-in categories and manage
 // custom ones. Opened from Settings.
 
+import { useSheetStyles } from "@/src/components/bloom/sheet";
+import { useIsBloom } from "@/src/context/gameStore";
+import { clearOfNotch } from "@/src/components/SafeAreaFrame";
 import { Alert } from "@/src/components/CustomAlert";
 import {
 	CategoryKind,
@@ -75,7 +78,26 @@ export default function FinanceCategorySettings({
 	onClose,
 	theme,
 }: Props) {
-	const styles = createStyles(theme);
+	const bloom = useIsBloom();
+	const styles = useSheetStyles(createStyles(theme), theme, {
+		title: ["title"],
+		label: ["sectionLabel", "label"],
+		open: ["card"],
+		button: ["primaryButton"],
+		buttonText: ["primaryButtonText"],
+		field: ["input"],
+	}, {
+		title: { textAlign: "center" },
+		content: { paddingHorizontal: 22 },
+		sectionLabel: { fontSize: 18, marginTop: 10, marginLeft: 0 },
+		row: { paddingHorizontal: 0, paddingVertical: 14 },
+		rowIcon: { width: 40, height: 40, borderRadius: 20 },
+		rowName: { fontSize: 16 },
+		segment: { backgroundColor: theme.surfaceLight, borderRadius: 24 },
+		segmentItem: { minHeight: 44, borderRadius: 22, justifyContent: "center", paddingVertical: 0 },
+		iconCell: { borderRadius: 23, borderWidth: 0, backgroundColor: theme.surfaceLight },
+		hint: { fontSize: 14, lineHeight: 20, color: theme.textSecondary },
+	});
 	const categories = useFinanceCategories();
 	const { rows, setBuiltinHidden, addCategory, updateCategory, deleteCategory } =
 		useFinanceCategoryStore();
@@ -253,7 +275,7 @@ export default function FinanceCategorySettings({
 							))}
 						</View>
 
-						<Text style={styles.sectionLabel}>YOUR CATEGORIES</Text>
+						<Text style={styles.sectionLabel}>{bloom ? "Your categories" : "YOUR CATEGORIES"}</Text>
 						<View style={styles.card}>
 							{custom.map((c) => (
 								<View key={c.id} style={styles.row}>
@@ -299,7 +321,7 @@ export default function FinanceCategorySettings({
 							</TouchableOpacity>
 						</View>
 
-						<Text style={styles.sectionLabel}>BUILT-IN</Text>
+						<Text style={styles.sectionLabel}>{bloom ? "Built-in" : "BUILT-IN"}</Text>
 						<View style={styles.card}>
 							{Object.entries(builtins).map(([key, info]) => {
 								const locked = key === "other";
@@ -320,6 +342,7 @@ export default function FinanceCategorySettings({
 												void run(() => setBuiltinHidden(kind, key, !show))
 											}
 											trackColor={{ true: theme.primary }}
+								thumbColor={bloom ? "#FFFFFF" : undefined}
 										/>
 									</View>
 								);
@@ -344,7 +367,7 @@ const createStyles = (theme: Theme) =>
 			alignItems: "center",
 			justifyContent: "space-between",
 			paddingHorizontal: 20,
-			paddingTop: 48,
+			paddingTop: clearOfNotch(48),
 			paddingBottom: 12,
 		},
 		title: { fontSize: 18, fontWeight: "700", color: theme.text },

@@ -22,6 +22,7 @@ const {
 } = require("./src/services/waterReminders");
 const {
 	handleHabitNotificationAction,
+	listenForDayPresses,
 } = require("./src/services/habitReminderActions");
 TaskManager.defineTask(NOTIFICATION_ACTION_TASK, async ({ data }) => {
 	if (await handleHabitNotificationAction(data)) return;
@@ -35,6 +36,8 @@ TaskManager.defineTask(NOTIFICATION_ACTION_TASK, async ({ data }) => {
 	}
 });
 Notifications.registerTaskAsync(NOTIFICATION_ACTION_TASK).catch(() => undefined);
+// The buttons on the Today card (iPhone).
+listenForDayPresses();
 
 if (Platform.OS === "android") {
 	const {

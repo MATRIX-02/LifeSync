@@ -32,6 +32,7 @@ import {
 } from "react-native";
 import ExerciseDetailSheet from "./ExerciseDetailSheet";
 import { BloomWorkout } from "../bloom/train/BloomWorkout";
+import { hideLive, onLivePress, showLive } from "@/src/services/liveActivity";
 import { NotificationService } from "@/src/services/notificationService";
 import SetFieldInput from "./SetFieldInput";
 import {
@@ -59,6 +60,15 @@ interface ActiveWorkoutScreenProps {
 
 type SetType = "normal" | "warmup" | "dropset" | "superset";
 
+/** The first set still to do, in the order of the page. */
+function nextSet(session: { exercises: WorkoutExercise[] } | null) {
+	for (const e of session?.exercises ?? []) {
+		const at = e.sets.findIndex((s) => !s.completed);
+		if (at >= 0) return { name: e.exerciseName, set: `set ${at + 1} of ${e.sets.length}`, exercise: e, todo: e.sets[at] };
+	}
+	return null;
+}
+
 export default function ActiveWorkoutScreen({
 	theme,
 	onClose,
@@ -80,6 +90,8 @@ export default function ActiveWorkoutScreen({
 	const [elapsedTime, setElapsedTime] = useState(0);
 	const [restTimer, setRestTimer] = useState<number | null>(null);
 	const [isRestTimerRunning, setIsRestTimerRunning] = useState(false);
+	/** When the rest ends. Counting seconds instead falls behind while the phone is locked. */
+	const [restEndsAt, setRestEndsAt] = useState(0);
 	const [showExerciseModal, setShowExerciseModal] = useState(false);
 	const [showFinishModal, setShowFinishModal] = useState(false);
 	const [showCustomExerciseModal, setShowCustomExerciseModal] = useState(false);
@@ -152,18 +164,20 @@ export default function ActiveWorkoutScreen({
 		if (!isRestTimerRunning) return;
 
 		const timer = setInterval(() => {
-			setRestTimer((prev) => (prev === null ? null : Math.max(0, prev - 1)));
+			setRestTimer(Math.max(0, Math.ceil((restEndsAt - Date.now()) / 1000)));
 		}, 1000);
 
 		return () => clearInterval(timer);
-	}, [isRestTimerRunning]);
+	}, [isRestTimerRunning, restEndsAt]);
 
 	// Rest feedback: tick for 3-2-1, buzz + beep at zero.
 	useEffect(() => {
 		if (!isRestTimerRunning || restTimer === null) return;
-		if (restTimer === 0) void timerFinished();
-		else if (restTimer <= 3) timerTick();
-	}, [isRestTimerRunning, restTimer]);
+		if (restTimer === 0) {
+			// Back in the app after it ended: the notification has already said so.
+			if (Date.now() - restEndsAt < 3000) void timerFinished();
+		} else if (restTimer <= 3) timerTick();
+	}, [isRestTimerRunning, restTimer, restEndsAt]);
 
 	// Dismiss the banner once the countdown lands on zero, after holding 0:00
 	// briefly so it is actually seen rather than skipping from 0:01 to gone.
@@ -191,8 +205,11 @@ export default function ActiveWorkoutScreen({
 	};
 
 	const startRestTimer = (seconds: number) => {
+		// The set just ticked off is in the store before it is in this render.
+		const nextUp = nextSet(useWorkoutStore.getState().currentSession);
 		preloadTimerSound();
 		setRestTimer(seconds);
+		setRestEndsAt(Date.now() + seconds * 1000);
 		setIsRestTimerRunning(true);
 		// Backup alert if the phone is locked or the app is in the background.
 		void NotificationService.scheduleWorkoutTimer(
@@ -200,6 +217,7 @@ export default function ActiveWorkoutScreen({
 			seconds,
 			"Rest over 💪",
 			"Time for your next set.",
+			{ title: "Rest is over", body: nextUp ? `Next: ${nextUp.name}, ${nextUp.set}.` : "Time for your next set." },
 		);
 	};
 
@@ -209,10 +227,67 @@ export default function ActiveWorkoutScreen({
 		void NotificationService.cancelWorkoutTimer("rest");
 	};
 
+	// Beside the camera and on the lock screen: the rest, the timed set, or how
+	// long the workout has been going. Redrawn only when one of those changes;
+	// the phone keeps the clock running by itself.
+	const upNext = nextSet(currentSession);
+	const upNextText = upNext ? `${upNext.name}, ${upNext.set}` : "Every set is done";
+	const timing = stopwatch && currentSession?.exercises.find((e) => e.id === stopwatch.exerciseId)?.exerciseName;
+	const sessionStart = currentSession ? new Date(currentSession.startTime).getTime() : 0;
+	const sessionName = currentSession?.name ?? "";
+	const setsDone = currentSession?.exercises.reduce((n, e) => n + e.sets.filter((s) => s.completed).length, 0) ?? 0;
+	const setsEach = currentSession?.exercises.map((e) => e.sets.length).join() ?? "";
+	// A hold is timed; everything else is simply done.
+	const upNextTimed = !!upNext && getTracking(upNext.exercise.exerciseId) === "time";
+	const upNextId = upNext?.todo.id;
+	useEffect(() => {
+		if (!sessionStart) return;
+		void showLive("workout", {
+			...(setsEach && { progress: setsDone, parts: setsEach.split(",").map(Number) }),
+			buttons: isRestTimerRunning
+				? [
+						{ id: "more", title: "+30 s" },
+						{ id: "skip", title: "Skip rest" },
+					]
+				: stopwatch
+					? [{ id: "stop", title: "Stop" }]
+					: upNextId
+						? [upNextTimed ? { id: "start", title: "Start" } : { id: "set", title: "Set done" }]
+						: [],
+			...(isRestTimerRunning
+				? { title: "Rest", text: `Next: ${upNextText}`, endsAt: restEndsAt }
+				: stopwatch
+					? {
+							title: timing || "Set",
+							text: sessionName,
+							...(stopwatch.target
+								? { endsAt: stopwatch.startedAt + stopwatch.target * 1000 }
+								: { startedAt: stopwatch.startedAt }),
+						}
+					: { title: sessionName || "Workout", text: upNextText, startedAt: sessionStart }),
+			// Nobody trains this long: the app was closed halfway.
+			expiresAt: sessionStart + 5 * 3600_000,
+		});
+	}, [isRestTimerRunning, restEndsAt, stopwatch, timing, sessionStart, sessionName, upNextText, setsDone, setsEach, upNextTimed, upNextId]);
+
+	// The same as pressing it on the page. Held in a ref: the notification outlives many renders.
+	const pressRef = useRef<(action: string) => void>(() => {});
+	pressRef.current = (action) => {
+		const running = stopwatch && currentSession?.exercises.find((e) => e.id === stopwatch.exerciseId);
+		const runningSet = running?.sets.find((s) => s.id === stopwatch?.setId);
+		if (action === "skip") stopRestTimer();
+		else if (action === "more" && isRestTimerRunning) startRestTimer(Math.max(0, Math.ceil((restEndsAt - Date.now()) / 1000)) + 30);
+		else if (action === "stop" && running && runningSet) toggleStopwatch(running.id, runningSet, getTracking(running.exerciseId) === "time");
+		else if (action === "start" && upNext && !stopwatch) toggleStopwatch(upNext.exercise.id, upNext.todo, true);
+		else if (action === "set" && upNext && !isRestTimerRunning) handleSetComplete(upNext.exercise.id, upNext.todo.id, true);
+	};
+	useEffect(() => onLivePress("workout", (action) => pressRef.current(action)), []);
+
 	// Leaving the workout screen: no stray timer alerts afterwards.
 	useEffect(
 		() => () => {
 			void NotificationService.cancelWorkoutTimer();
+			void hideLive("workout");
 		},
 		[],
 	);
@@ -353,6 +428,7 @@ export default function ActiveWorkoutScreen({
 				target,
 				`${name} done ⏱️`,
 				`${formatDuration(target)} is up — open the app to stop the timer.`,
+				{ title: `${name}: time`, body: `${formatDuration(target)} done. Open LifeSync to stop the clock.` },
 			);
 		} else void NotificationService.cancelWorkoutTimer("set");
 	};

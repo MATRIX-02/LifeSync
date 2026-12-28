@@ -1,11 +1,13 @@
-import { NotificationSound, previewDurationMs, SoundKind, soundsFor, SYSTEM_SOUND_ID } from "@/src/constants/notificationSounds";
+import { NotificationSound, SoundKind, soundsFor, SYSTEM_SOUND_ID } from "@/src/constants/notificationSounds";
 import { useSoundPrefsStore } from "@/src/context/soundPrefsStore";
 import { useColors } from "@/src/context/themeContext";
+import { canPreview, useTonePreview } from "@/src/hooks/useTonePreview";
 import { NotificationService } from "@/src/services/notificationService";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Head } from "../train/BloomTrain";
+import { NotifyControls } from "./NotifyControls";
 import { Choice, Line, Note, Page, Toggle } from "./parts";
 import { useAllowed } from "./status";
 
@@ -17,16 +19,8 @@ export function RemindersPage({ onBack, onSound }: { onBack: () => void; onSound
 	const prefs = useSoundPrefsStore();
 	const chosen = kind === "alarm" ? prefs.defaultAlarmSound : prefs.defaultReminderSound;
 
-	const [playing, setPlaying] = useState<string | null>(null);
-	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-	useEffect(() => () => clearTimeout(timer.current), []);
-	// Through a real notification, so it is as loud as the reminder will be.
-	const play = (id: string) => {
-		clearTimeout(timer.current);
-		setPlaying(id);
-		void NotificationService.previewTone(id, kind);
-		timer.current = setTimeout(() => setPlaying(null), previewDurationMs(id));
-	};
+	const { playing, play, stop } = useTonePreview();
+	const hear = (id: string) => (playing === id ? stop() : void play(id, kind));
 
 	// Only the phone can take the permission back, so off leads to its settings.
 	const toggle = async (on: boolean) => {
@@ -34,8 +28,8 @@ export function RemindersPage({ onBack, onSound }: { onBack: () => void; onSound
 		void Linking.openSettings();
 	};
 
-	const tones = soundsFor(kind);
-	const shown = all ? tones : tones.filter((t) => t.kind === kind || t.id === chosen);
+	const tones = soundsFor(kind, true);
+	const shown = all ? tones : tones.filter((t) => (t.garden && t.kind === kind) || t.id === chosen);
 
 	return (
 		<Page title="Reminders" onBack={onBack}>
@@ -50,6 +44,7 @@ export function RemindersPage({ onBack, onSound }: { onBack: () => void; onSound
 				<Note>Habits keep their reminder times. They start again as soon as you turn this on.</Note>
 			) : (
 				<>
+					<NotifyControls />
 					<Head text="Sound" />
 					<Choice<SoundKind>
 						items={[
@@ -58,13 +53,14 @@ export function RemindersPage({ onBack, onSound }: { onBack: () => void; onSound
 						]}
 						value={kind}
 						onChange={(k) => {
+							stop();
 							setKind(k);
 							setAll(false);
 						}}
 					/>
-					<Tone label="Your phone's sound" on={chosen === SYSTEM_SOUND_ID} playing={playing === SYSTEM_SOUND_ID} onPick={() => onSound(kind, SYSTEM_SOUND_ID)} onPlay={() => play(SYSTEM_SOUND_ID)} />
+					<Tone label="Your phone's sound" on={chosen === SYSTEM_SOUND_ID} playing={playing === SYSTEM_SOUND_ID} onPick={() => onSound(kind, SYSTEM_SOUND_ID)} onPlay={canPreview(SYSTEM_SOUND_ID) ? () => hear(SYSTEM_SOUND_ID) : undefined} />
 					{shown.map((t: NotificationSound) => (
-						<Tone key={t.id} label={t.label} on={chosen === t.id} playing={playing === t.id} onPick={() => onSound(kind, t.id)} onPlay={() => play(t.id)} />
+						<Tone key={t.id} label={t.label} on={chosen === t.id} playing={playing === t.id} onPick={() => onSound(kind, t.id)} onPlay={() => hear(t.id)} />
 					))}
 					{!all && shown.length < tones.length && <Line label="More sounds" icon="add-outline" onPress={() => setAll(true)} />}
 					<Note>A habit with its own sound keeps it.</Note>
@@ -88,7 +84,7 @@ function OpenOut() {
 	return <Ionicons name="open-outline" size={18} color={theme.textMuted} />;
 }
 
-function Tone({ label, on, playing, onPick, onPlay }: { label: string; on: boolean; playing: boolean; onPick: () => void; onPlay: () => void }) {
+function Tone({ label, on, playing, onPick, onPlay }: { label: string; on: boolean; playing: boolean; onPick: () => void; onPlay?: () => void }) {
 	const theme = useColors();
 	return (
 		<View style={styles.tone}>
@@ -96,9 +92,11 @@ function Tone({ label, on, playing, onPick, onPlay }: { label: string; on: boole
 				<View style={[styles.dot, { borderColor: on ? theme.primary : theme.textMuted }]}>{on && <View style={[styles.full, { backgroundColor: theme.primary }]} />}</View>
 				<Text style={{ fontSize: 16, fontWeight: on ? "700" : "500", color: theme.text }}>{label}</Text>
 			</Pressable>
-			<Pressable onPress={onPlay} style={styles.play} accessibilityRole="button" accessibilityLabel={`Play ${label}`}>
-				<Ionicons name={playing ? "volume-high" : "play"} size={20} color={playing ? theme.primary : theme.textSecondary} />
-			</Pressable>
+			{onPlay && (
+				<Pressable onPress={onPlay} style={styles.play} accessibilityRole="button" accessibilityLabel={`${playing ? "Stop" : "Play"} ${label}`}>
+					<Ionicons name={playing ? "stop" : "play"} size={20} color={playing ? theme.primary : theme.textSecondary} />
+				</Pressable>
+			)}
 		</View>
 	);
 }

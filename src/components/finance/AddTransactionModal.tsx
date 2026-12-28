@@ -11,6 +11,7 @@
 import { Alert } from "@/src/components/CustomAlert";
 import { SubscriptionCheckResult } from "@/src/components/PremiumFeatureGate";
 import { useFinanceStore } from "@/src/context/financeStoreDB";
+import { MoneyForm } from "@/src/components/bloom/money/MoneyForm";
 import { playMoneyMoment } from "@/src/components/bloom/moments/moneyMoment";
 import { useIsBloom } from "@/src/context/gameStore";
 import { Theme } from "@/src/context/themeContext";
@@ -271,6 +272,116 @@ export default function AddTransactionModal({
 		);
 	};
 
+	const chooseType = (type: TransactionType) => {
+		setTransactionType(type);
+		if (type === "income") setSelectedCategory(categories.incomeOptions[0]?.key ?? "other");
+		else if (type === "expense") setSelectedCategory(categories.expenseOptions[0]?.key ?? "other");
+		else {
+			// The category picker is hidden for transfers, so
+			// pin a neutral one instead of keeping whatever the
+			// previous type had selected.
+			setSelectedCategory("other");
+			setSelectedToAccount("");
+		}
+	};
+
+	const options = (() => {
+		const opts =
+			transactionType === "income"
+				? categories.incomeOptions
+				: categories.expenseOptions;
+		// Editing a transaction whose category has since been hidden:
+		// keep it selectable so saving doesn't silently change it.
+		const extra =
+			transaction &&
+			transaction.type === transactionType &&
+			!opts.some((o) => o.key === transaction.category)
+				? [
+						{
+							key: transaction.category,
+							...categories.getInfo(
+								transactionType,
+								transaction.category,
+							),
+						},
+					]
+				: [];
+		return [...extra, ...opts];
+	})();
+
+	const picker = (
+		<>
+			{pickerMode && (
+				<DateTimePicker
+					value={when}
+					mode={pickerMode}
+					maximumDate={pickerMode === "date" ? new Date() : undefined}
+					display={Platform.OS === "ios" ? "spinner" : "default"}
+					onChange={(event, picked) => {
+						if (Platform.OS !== "ios") setPickerMode(null);
+						if (event.type === "dismissed" || !picked) return;
+						// Keep the other half: a date pick keeps the time and
+						// vice versa.
+						const next = new Date(when);
+						if (pickerMode === "date")
+							next.setFullYear(
+								picked.getFullYear(),
+								picked.getMonth(),
+								picked.getDate(),
+							);
+						else next.setHours(picked.getHours(), picked.getMinutes(), 0);
+						setWhen(next);
+					}}
+				/>
+			)}
+			{Platform.OS === "ios" && pickerMode && (
+				<TouchableOpacity onPress={() => setPickerMode(null)}>
+					<Text style={styles.whenDone}>Done</Text>
+				</TouchableOpacity>
+			)}
+		</>
+	);
+
+	if (bloom) {
+		return (
+			<MoneyForm
+				visible={visible}
+				onClose={onClose}
+				editing={!!transaction}
+				saving={submitting}
+				onSave={handleSubmit}
+				currency={currency}
+				type={transactionType}
+				onType={chooseType}
+				amount={amount}
+				onAmount={setAmount}
+				description={description}
+				onDescription={setDescription}
+				when={when}
+				onPickWhen={setPickerMode}
+				picker={picker}
+				categories={options}
+				category={selectedCategory}
+				onCategory={setSelectedCategory}
+				accounts={accounts}
+				account={selectedAccount}
+				onAccount={setSelectedAccount}
+				toAccount={selectedToAccount}
+				onToAccount={setSelectedToAccount}
+				onAddAccount={
+					onAddAccount &&
+					(() => {
+						onClose();
+						onAddAccount();
+					})
+				}
+				methods={paymentMethods}
+				method={paymentMethod}
+				onMethod={setPaymentMethod}
+			/>
+		);
+	}
+
 	return (
 		<Modal
 			visible={visible}
@@ -303,18 +414,7 @@ export default function AddTransactionModal({
 											transactionType === type &&
 												styles.transactionTypeTabActive,
 										]}
-										onPress={() => {
-											setTransactionType(type);
-											if (type === "income") setSelectedCategory(categories.incomeOptions[0]?.key ?? "other");
-											else if (type === "expense") setSelectedCategory(categories.expenseOptions[0]?.key ?? "other");
-											else {
-												// The category picker is hidden for transfers, so
-												// pin a neutral one instead of keeping whatever the
-												// previous type had selected.
-												setSelectedCategory("other");
-												setSelectedToAccount("");
-											}
-										}}
+										onPress={() => chooseType(type)}
 									>
 										<Text
 											style={[
@@ -387,34 +487,7 @@ export default function AddTransactionModal({
 									</Text>
 								</TouchableOpacity>
 							</View>
-							{pickerMode && (
-								<DateTimePicker
-									value={when}
-									mode={pickerMode}
-									maximumDate={pickerMode === "date" ? new Date() : undefined}
-									display={Platform.OS === "ios" ? "spinner" : "default"}
-									onChange={(event, picked) => {
-										if (Platform.OS !== "ios") setPickerMode(null);
-										if (event.type === "dismissed" || !picked) return;
-										// Keep the other half: a date pick keeps the time and
-										// vice versa.
-										const next = new Date(when);
-										if (pickerMode === "date")
-											next.setFullYear(
-												picked.getFullYear(),
-												picked.getMonth(),
-												picked.getDate(),
-											);
-										else next.setHours(picked.getHours(), picked.getMinutes(), 0);
-										setWhen(next);
-									}}
-								/>
-							)}
-							{Platform.OS === "ios" && pickerMode && (
-								<TouchableOpacity onPress={() => setPickerMode(null)}>
-									<Text style={styles.whenDone}>Done</Text>
-								</TouchableOpacity>
-							)}
+							{picker}
 						</View>
 
 						{transactionType !== "transfer" && (
@@ -422,30 +495,7 @@ export default function AddTransactionModal({
 								<Text style={styles.formLabel}>Category</Text>
 								<ScrollView horizontal showsHorizontalScrollIndicator={false}>
 									<View style={styles.categorySelector}>
-										{(() => {
-											const opts =
-												transactionType === "income"
-													? categories.incomeOptions
-													: categories.expenseOptions;
-											// Editing a transaction whose category has since been hidden:
-											// keep it selectable so saving doesn't silently change it.
-											const extra =
-												transaction &&
-												transaction.type === transactionType &&
-												!opts.some((o) => o.key === transaction.category)
-													? [
-															{
-																key: transaction.category,
-																...categories.getInfo(
-																	transactionType,
-																	transaction.category,
-																),
-															},
-														]
-													: [];
-											return [...extra, ...opts];
-										})()
-										.map(({ key, ...cat }) => (
+										{options.map(({ key, ...cat }) => (
 											<TouchableOpacity
 												key={`${transactionType}-${key}`}
 												style={[
